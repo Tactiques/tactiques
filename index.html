@@ -21,6 +21,11 @@
   .hello{font-size:17px;margin-bottom:8px}
   .role{display:inline-block;padding:4px 12px;border-radius:14px;background:#fbeee8;color:var(--brand2);font-weight:bold}
   .note{font-size:13px;color:#7a6a62;margin-top:14px;line-height:1.7}
+  .mtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .mtabs button,.go,.del{padding:8px 12px;border:none;border-radius:8px;background:#c8461a;color:#fff;cursor:pointer;margin:4px 0}
+  .del{background:#7b6f68} select,input{margin:4px;padding:7px;border:1px solid #ecdcd3;border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{border-bottom:1px solid #f3e6df;padding:6px;text-align:center}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -98,8 +103,10 @@ function showHome(email, role){
   document.getElementById('hello').textContent = 'مرحباً: ' + email;
   document.getElementById('roleName').textContent = ROLE_LABEL[role] || role;
   document.getElementById('roleHint').textContent = ROLE_HINT[role] || '';
+  if (role === 'manager' && window.openManager) window.openManager({ url: SB_URL, key: SB_KEY, token: TOKEN });
 }
 function logout(){ TOKEN = null; location.reload(); }
 </script>
+<script src="manager.js"></script>
 </body>
 </html>
