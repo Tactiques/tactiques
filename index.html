@@ -121,9 +121,32 @@ function showHome(email, prof){
   if (role === 'student' && window.openStudent) window.openStudent({ url: SB_URL, key: SB_KEY, token: TOKEN, studentId: prof.student_id });
   if (role === 'teacher' && window.openTeacher) window.openTeacher({ url: SB_URL, key: SB_KEY, token: TOKEN, teacherId: prof.teacher_id });
   if (role === 'manager' && window.openManager) window.openManager({ url: SB_URL, key: SB_KEY, token: TOKEN });
-  if (role === 'admin' && window.openImport) window.openImport({ url: SB_URL, key: SB_KEY, token: TOKEN });
-  if (role === 'admin' && window.openAdminAccounts) window.openAdminAccounts({ url: SB_URL, key: SB_KEY, token: TOKEN });
-}
+  if (role === 'admin') {
+  const cfg = {
+    url: SB_URL,
+    key: SB_KEY,
+    token: TOKEN
+  };
+
+  // إدارة الحسابات أولاً، مستقلة عن الاستيراد
+  if (window.openAdminAccounts) {
+    window.openAdminAccounts(cfg).catch(e => {
+      console.error('Accounts panel error:', e);
+      alert('تعذر فتح إدارة الحسابات: ' + e.message);
+    });
+  }
+
+  // الاستيراد لا يمنع فتح إدارة الحسابات
+  if (window.openImport) {
+    try {
+      Promise.resolve(window.openImport(cfg)).catch(e => {
+        console.error('Import panel error:', e);
+      });
+    } catch (e) {
+      console.error('Import panel error:', e);
+    }
+  }
+ }   
 function logout(){ TOKEN = null; location.reload(); }
 </script>
 <script src="manager.js"></script>
