@@ -1,0 +1,97 @@
+(function(){
+let C = null, ENR = [], CLS = {};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inList = a => 'in.(' + a.map(x => '"' + String(x).replace(/"/g,'') + '"').join(',') + ')';
+async function api(method, path, body, prefer){
+  const h = { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' };
+  if (prefer) h.Prefer = prefer;
+  const r = await fetch(C.url + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
+}
+function msg(t){ const m = document.getElementById('sMsg'); if (m) m.textContent = t; }
+function body(){ return document.getElementById('sBody'); }
+function monthOptions(){
+  const out = []; const d = new Date();
+  for (let i = -5; i <= 1; i++) { const x = new Date(d.getFullYear(), d.getMonth()+i, 1); out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); }
+  return out.reverse();
+}
+const TABS = [['st','حالة الخلاص'],['ls','الدروس والملفات'],['at','غيابي'],['ms','مراسلة الأستاذ أو المسيّر']];
+const STU = {
+  go(k){ ({ st: STU.status, ls: STU.lessons, at: STU.att, ms: STU.msgs })[k](); },
+  async load(){
+    ENR = await api('GET', '/rest/v1/enrollments?student_id=eq.' + C.studentId + '&price=gt.0&select=id,class_id,price,rate');
+    const cids = [...new Set(ENR.map(e => e.class_id))];
+    const cl = cids.length ? await api('GET', '/rest/v1/classes?id=' + encodeURIComponent(inList(cids)) + '&select=id,level,subject,teacher_id') : [];
+    cl.forEach(c => CLS[c.id] = c);
+  },
+  async status(){
+    const opts = monthOptions();
+    const ym = (document.getElementById('sm') || {}).value || opts[opts.length-1];
+    body().innerHTML = `<h3>حالة الخلاص</h3>
+      <select id="sm" onchange="STU.status()">${opts.map(o=>`<option ${o===ym?'selected':''}>${o}</option>`).join('')}</select>
+      <div id="sst">جاري التحميل...</div>`;
+    const ids = ENR.map(e => e.id);
+    const pays = ids.length ? await api('GET', '/rest/v1/payments?enrollment_id=' + encodeURIComponent(inList(ids)) + '&cover_month=eq.' + ym + '&select=enrollment_id,amount,paid_on') : [];
+    const rows = ENR.map(e => {
+      const c = CLS[e.class_id] || {};
+      const paid = pays.filter(p => p.enrollment_id === e.id).reduce((a,p) => a + Number(p.amount), 0);
+      const st = paid >= e.price ? ['مؤدّى','ok'] : (paid > 0 ? ['جزئي','warn'] : ['غير مؤدّى','bad']);
+      return `<tr><td>${esc(c.level)} - ${esc(c.subject)}</td><td>${Number(e.price).toLocaleString('en-US')}</td><td>${paid.toLocaleString('en-US')}</td><td class="${st[1]}">${st[0]}</td></tr>`;
+    });
+    document.getElementById('sst').innerHTML = `<table><tr><th class="n">المادة</th><th>السعر</th><th>المدفوع</th><th>الحالة</th></tr>${rows.join('') || '<tr><td colspan="4" class="note">لا توجد مواد مفعّلة</td></tr>'}</table>`;
+  },
+  async lessons(){
+    const cids = [...new Set(ENR.map(e => e.class_id))];
+    const ls = cids.length ? await api('GET', '/rest/v1/lessons?class_id=' + encodeURIComponent(inList(cids)) + '&order=lesson_date.desc&select=id,title,body,exercises,video_url,pdf_url,lesson_date,teacher_id,class_id') : [];
+    body().innerHTML = `<h3>الدروس والملفات (${ls.length})</h3>` + (ls.map(l => {
+      const c = CLS[l.class_id] || {};
+      return `<div class="card"><b>${esc(l.title)}</b> <span class="note">- ${esc(l.teacher_id)} - ${esc(c.level)} ${esc(c.subject)} - ${esc(l.lesson_date)}</span>
+        <div style="white-space:pre-wrap;margin-top:6px">${esc(l.body)}</div>
+        ${l.exercises ? `<div style="white-space:pre-wrap;margin-top:6px"><b>التمارين:</b>\n${esc(l.exercises)}</div>` : ''}
+        ${l.video_url ? `<div><a href="${esc(l.video_url)}" target="_blank" rel="noopener">فتح الفيديو</a></div>` : ''}
+        ${l.pdf_url ? `<div><button class="go" onclick="STU.file('${esc(l.pdf_url)}')">تحميل الملف</button></div>` : ''}</div>`;
+    }).join('') || '<p class="note">لا توجد دروس بعد.</p>');
+  },
+  async file(path){
+    try {
+      const r = await fetch(C.url + '/storage/v1/object/sign/files/' + path, { method:'POST', headers:{ apikey: C.key, Authorization:'Bearer ' + C.token, 'Content-Type':'application/json' }, body: JSON.stringify({ expiresIn: 600 }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status);
+      window.open(C.url + '/storage/v1' + j.signedURL, '_blank');
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async att(){
+    const rows = await api('GET', '/rest/v1/attendance?student_id=eq.' + C.studentId + '&select=class_id,session_date,session_time,status&order=session_date.desc&limit=300');
+    const v = rows.filter(r => r.status === 'V').length, a = rows.filter(r => r.status === 'A').length;
+    body().innerHTML = `<h3>غيابي</h3><div class="kpi">حضور<b>${v}</b></div><div class="kpi">غياب<b>${a}</b></div>
+      <table><tr><th class="n">التاريخ</th><th>الوقت</th><th>المادة</th><th>الحالة</th></tr>
+      ${rows.map(r => { const c = CLS[r.class_id] || {}; return `<tr><td>${esc(r.session_date)}</td><td>${esc(r.session_time)}</td><td>${esc(c.subject||'')}</td><td class="${r.status==='V'?'ok':'bad'}">${r.status==='V'?'حاضر':'غائب'}</td></tr>`; }).join('')}</table>`;
+  },
+  async msgs(){
+    const teachers = [...new Set(Object.values(CLS).map(c => c.teacher_id).filter(Boolean))];
+    body().innerHTML = `<h3>مراسلة الأستاذ أو المسيّر</h3>
+      <select id="smt" onchange="STU.thread()">${teachers.map(t=>`<option>${esc(t)}</option>`).join('')}</select>
+      <div id="smth"></div>`;
+    STU.thread();
+  },
+  async thread(){
+    const t = document.getElementById('smt').value; if (!t) return;
+    const rows = await api('GET', '/rest/v1/messages?student_id=eq.' + C.studentId + '&teacher_id=eq.' + encodeURIComponent(t) + '&order=created_at&select=from_role,body,created_at');
+    document.getElementById('smth').innerHTML = rows.map(r => `<div class="bubble ${r.from_role==='student'?'me':'them'}">${esc(r.body)}</div>`).join('') +
+      `<div class="row"><input id="smtx" placeholder="اكتب رسالة"><button class="go" onclick="STU.send()">إرسال</button></div>`;
+  },
+  async send(){
+    const text = document.getElementById('smtx').value.trim(); if (!text) return;
+    const t = document.getElementById('smt').value;
+    try { await api('POST', '/rest/v1/messages', { teacher_id: t, student_id: C.studentId, from_role: 'student', body: text }, 'return=minimal'); STU.thread(); }
+    catch(e){ msg('خطأ: ' + e.message); }
+  }
+};
+window.STU = STU;
+window.openStudent = async function(cfg){
+  C = cfg;
+  const tabs = TABS.map(([k,l]) => `<button onclick="STU.go('${k}')">${l}</button>`).join('');
+  document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>حسابي</h2><div class="mtabs">${tabs}</div><div id="sMsg" class="msg"></div><div id="sBody"></div></div>`);
+  await STU.load();
+  STU.status();
+};
+})();
