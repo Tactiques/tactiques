@@ -1,3 +1,4 @@
+
 (function(){
 let C = null, TEACHERS = [], STUDENTS = [];
 
@@ -11,18 +12,23 @@ async function api(method, path, body){
     Authorization: 'Bearer ' + C.token,
     'Content-Type': 'application/json'
   };
+
   const r = await fetch(C.url + path, {
     method,
     headers: h,
     body: body !== undefined ? JSON.stringify(body) : undefined
   });
+
   const t = await r.text();
-  if (!r.ok) throw new Error(t || ('HTTP ' + r.status));
+
+  if(!r.ok) throw new Error(t || ('HTTP ' + r.status));
+
   return t ? JSON.parse(t) : null;
 }
 
 function msg(t, good=false){
   const m = document.getElementById('aMsg');
+
   if(m){
     m.textContent=t;
     m.className='msg ' + (good?'ok':'');
@@ -42,24 +48,37 @@ const ADM = {
 
   roleChanged(){
     const r = document.getElementById('aRole')?.value;
+
     document.getElementById('aTeacherWrap').style.display =
       r === 'teacher' ? '' : 'none';
+
     document.getElementById('aStudentWrap').style.display =
       r === 'student' ? '' : 'none';
+
     document.getElementById('aManagerWrap').style.display =
       r === 'manager' ? '' : 'none';
   },
 
   async create(){
+
     const btn = document.getElementById('aCreateBtn');
     const r = document.getElementById('aRole').value;
     const pass = document.getElementById('aPass').value;
+
     let email = '';
-    const body = { role:r, password:pass };
+
+    const body = {
+      role:r,
+      password:pass
+    };
 
     if(r === 'teacher'){
-      body.teacher_id = document.getElementById('aTeacherSel').value;
-      const slug = (window.TEACHER_SLUG||{})[body.teacher_id];
+
+      body.teacher_id =
+        document.getElementById('aTeacherSel').value;
+
+      const slug =
+        (window.TEACHER_SLUG||{})[body.teacher_id];
 
       if(!slug){
         msg('الأستاذ غير موجود في قائمة أسماء الدخول');
@@ -83,8 +102,9 @@ const ADM = {
 
     } else if(r === 'manager'){
 
-      const uname = document.getElementById('aManagerUser')
-        .value.trim().toLowerCase();
+      const uname =
+        document.getElementById('aManagerUser')
+          .value.trim().toLowerCase();
 
       if(!/^[a-z0-9._-]{3,32}$/.test(uname)){
         msg('اسم المستخدم يجب أن يكون 3 إلى 32 حرفاً أو رقماً');
@@ -106,6 +126,7 @@ const ADM = {
     msg('');
 
     try{
+
       const res = await fetch(
         C.url + '/functions/v1/create-account',
         {
@@ -120,32 +141,66 @@ const ADM = {
       );
 
       let j={};
-      try{ j=await res.json(); }catch(_){}
+
+      try{
+        j=await res.json();
+      }catch(_){}
 
       if(!res.ok){
-        throw new Error(j.error || j.message || ('HTTP '+res.status));
+
+        // عرض تفاصيل التشخيص القادمة من Edge Function
+        let errorMessage =
+          j.error || j.message || ('HTTP '+res.status);
+
+        if(j.details){
+          errorMessage += ' | التفاصيل: ' + j.details;
+        }
+
+        if(j.detected_role){
+          errorMessage += ' | الدور المكتشف: ' + j.detected_role;
+        }
+
+        if(j.email){
+          errorMessage += ' | البريد: ' + j.email;
+        }
+
+        if(j.auth_user_id){
+          errorMessage += ' | User ID: ' + j.auth_user_id;
+        }
+
+        throw new Error(errorMessage);
       }
 
       msg('تم إنشاء الحساب بنجاح',true);
+
       document.getElementById('aPass').value='';
 
       await ADM.list();
 
     }catch(e){
+
       msg('تعذّر إنشاء الحساب: '+e.message);
 
+      console.error('Create account error:',e);
+
     }finally{
+
       btn.disabled=false;
       btn.textContent='إنشاء الحساب';
     }
   },
-    async list(){
+
+  async list(){
+
     const target=document.getElementById('aList');
+
     if(!target)return;
 
-    target.innerHTML='<p class="note">جارٍ تحميل الحسابات...</p>';
+    target.innerHTML=
+      '<p class="note">جارٍ تحميل الحسابات...</p>';
 
     try{
+
       const rows=await api(
         'GET',
         '/rest/v1/profiles?select=user_id,role,teacher_id,student_id&order=role'
@@ -167,6 +222,7 @@ const ADM = {
           </thead>
           <tbody>
           ${rows.map(p=>{
+
             let label =
               p.teacher_id
               ? String(p.teacher_id)
@@ -190,6 +246,7 @@ const ADM = {
       <p class="note">عدد الحسابات: ${rows.length}</p>`;
 
     }catch(e){
+
       target.innerHTML=
         '<p class="bad">فشل تحميل القائمة: '+esc(e.message)+'</p>';
     }
@@ -214,9 +271,11 @@ window.TEACHER_SLUG = {
 };
 
 window.openAdminAccounts=async function(cfg){
+
   C=cfg;
 
   try{
+
     TEACHERS=await api(
       'GET',
       '/rest/v1/teachers?select=id&order=id'
@@ -228,8 +287,11 @@ window.openAdminAccounts=async function(cfg){
     );
 
   }catch(e){
+
     console.error(e);
+
     alert('تعذر تحميل البيانات: '+e.message);
+
     return;
   }
 
@@ -261,6 +323,7 @@ window.openAdminAccounts=async function(cfg){
 
       <div id="aTeacherWrap">
         <label>الأستاذ</label>
+
         <select id="aTeacherSel" style="width:100%">
           ${TEACHERS.map(t=>`
             <option value="${esc(t.id)}">
@@ -272,6 +335,7 @@ window.openAdminAccounts=async function(cfg){
 
       <div id="aStudentWrap" style="display:none">
         <label>التلميذ</label>
+
         <select id="aStudentSel" style="width:100%">
           ${STUDENTS.map(s=>`
             <option value="${esc(s.id)}">
@@ -285,6 +349,7 @@ window.openAdminAccounts=async function(cfg){
 
       <div id="aManagerWrap" style="display:none">
         <label>اسم دخول المسيّر</label>
+
         <input id="aManagerUser"
           placeholder="مثال: omar"
           autocomplete="off"
