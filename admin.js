@@ -1,63 +1,328 @@
 (function(){
 let C = null, TEACHERS = [], STUDENTS = [];
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+
 async function api(method, path, body){
-  const h = { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' };
-  const r = await fetch(C.url + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
-  const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
+  const h = {
+    apikey: C.key,
+    Authorization: 'Bearer ' + C.token,
+    'Content-Type': 'application/json'
+  };
+  const r = await fetch(C.url + path, {
+    method,
+    headers: h,
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(t || ('HTTP ' + r.status));
+  return t ? JSON.parse(t) : null;
 }
-function msg(t){ const m = document.getElementById('aMsg'); if (m) m.textContent = t; }
+
+function msg(t, good=false){
+  const m = document.getElementById('aMsg');
+  if(m){
+    m.textContent=t;
+    m.className='msg ' + (good?'ok':'');
+  }
+}
+
+function roleLabel(role){
+  return ({
+    teacher:'أستاذ',
+    student:'تلميذ',
+    manager:'مسيّر',
+    admin:'مسؤول'
+  })[role] || role;
+}
+
 const ADM = {
+
   roleChanged(){
-    const r = document.getElementById('aRole').value;
-    document.getElementById('aTeacher').style.display = r === 'teacher' ? '' : 'none';
-    document.getElementById('aStudent').style.display = r === 'student' ? '' : 'none';
-    document.getElementById('aEmail').style.display = r === 'manager' ? '' : 'none';
-    document.getElementById('aUser').style.display = r === 'manager' ? '' : 'none';
+    const r = document.getElementById('aRole')?.value;
+    document.getElementById('aTeacherWrap').style.display =
+      r === 'teacher' ? '' : 'none';
+    document.getElementById('aStudentWrap').style.display =
+      r === 'student' ? '' : 'none';
+    document.getElementById('aManagerWrap').style.display =
+      r === 'manager' ? '' : 'none';
   },
+
   async create(){
+    const btn = document.getElementById('aCreateBtn');
     const r = document.getElementById('aRole').value;
     const pass = document.getElementById('aPass').value;
-    let email = document.getElementById('aEmail').value.trim();
-    const uname = document.getElementById('aUser').value.trim().toLowerCase();
-    if (r === 'manager') { if (!/^[a-z0-9._-]{3,}$/.test(uname)) { msg('اسم الدخول بالحروف اللاتينية (3 أحرف على الأقل)'); return; } email = uname + '@tactiques.local'; }
-    const body = { role: r, password: pass };
-    if (r === 'teacher') { body.teacher_id = document.getElementById('aTeacherSel').value; email = (window.TEACHER_SLUG||{})[body.teacher_id] + '@tactiques.local'; }
-    if (r === 'student') { body.student_id = +document.getElementById('aStudentSel').value; email = 's' + body.student_id + '@tactiques.local'; }
+    let email = '';
+    const body = { role:r, password:pass };
+
+    if(r === 'teacher'){
+      body.teacher_id = document.getElementById('aTeacherSel').value;
+      const slug = (window.TEACHER_SLUG||{})[body.teacher_id];
+
+      if(!slug){
+        msg('الأستاذ غير موجود في قائمة أسماء الدخول');
+        return;
+      }
+
+      email = slug + '@tactiques.local';
+
+    } else if(r === 'student'){
+
+      body.student_id = Number(
+        document.getElementById('aStudentSel').value
+      );
+
+      if(!body.student_id){
+        msg('اختر التلميذ');
+        return;
+      }
+
+      email = 's' + body.student_id + '@tactiques.local';
+
+    } else if(r === 'manager'){
+
+      const uname = document.getElementById('aManagerUser')
+        .value.trim().toLowerCase();
+
+      if(!/^[a-z0-9._-]{3,32}$/.test(uname)){
+        msg('اسم المستخدم يجب أن يكون 3 إلى 32 حرفاً أو رقماً');
+        return;
+      }
+
+      email = uname + '@tactiques.local';
+    }
+
     body.email = email;
-    if (!email || !pass || email.startsWith('undefined')) { msg('أكمل البيانات'); return; }
-    try {
-      const res = await fetch(C.url + '/functions/v1/create-account', {
-        method: 'POST', headers: { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || res.status);
-      msg('تم إنشاء الحساب' + (r === 'student' ? ' (دخول التلميذ برقم بصمته)' : r === 'teacher' ? ' (دخول الأستاذ باسمه)' : ''));
-      ADM.list();
-    } catch(e){ msg('خطأ: ' + e.message); }
+
+    if(pass.length < 6){
+      msg('كلمة المرور يجب أن تتكون من 6 أحرف على الأقل');
+      return;
+    }
+
+    btn.disabled=true;
+    btn.textContent='جارٍ إنشاء الحساب...';
+    msg('');
+
+    try{
+      const res = await fetch(
+        C.url + '/functions/v1/create-account',
+        {
+          method:'POST',
+          headers:{
+            apikey:C.key,
+            Authorization:'Bearer '+C.token,
+            'Content-Type':'application/json'
+          },
+          body:JSON.stringify(body)
+        }
+      );
+
+      let j={};
+      try{ j=await res.json(); }catch(_){}
+
+      if(!res.ok){
+        throw new Error(j.error || j.message || ('HTTP '+res.status));
+      }
+
+      msg('تم إنشاء الحساب بنجاح',true);
+      document.getElementById('aPass').value='';
+
+      await ADM.list();
+
+    }catch(e){
+      msg('تعذّر إنشاء الحساب: '+e.message);
+
+    }finally{
+      btn.disabled=false;
+      btn.textContent='إنشاء الحساب';
+    }
   },
-  async list(){
-    const rows = await api('GET', '/rest/v1/profiles?select=user_id,role,teacher_id,student_id&order=role');
-    document.getElementById('aList').innerHTML = `<table><tr><th class="n">الدور</th><th class="n">المعرّف</th></tr>
-      ${rows.map(p => `<tr><td>${esc(p.role)}</td><td class="n">${esc(p.teacher_id || p.student_id || p.user_id)}</td></tr>`).join('')}</table>`;
+    async list(){
+    const target=document.getElementById('aList');
+    if(!target)return;
+
+    target.innerHTML='<p class="note">جارٍ تحميل الحسابات...</p>';
+
+    try{
+      const rows=await api(
+        'GET',
+        '/rest/v1/profiles?select=user_id,role,teacher_id,student_id&order=role'
+      );
+
+      const smap=new Map(
+        STUDENTS.map(s=>[String(s.id),s])
+      );
+
+      target.innerHTML=`
+      <div style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>الدور</th>
+              <th>الاسم / المعرف</th>
+              <th>معرف الحساب</th>
+            </tr>
+          </thead>
+          <tbody>
+          ${rows.map(p=>{
+            let label =
+              p.teacher_id
+              ? String(p.teacher_id)
+              : p.student_id
+              ? ((smap.get(String(p.student_id))?.name || 'تلميذ')
+                  +' — '+p.student_id)
+              : 'حساب إداري';
+
+            return `
+              <tr>
+                <td>${esc(roleLabel(p.role))}</td>
+                <td>${esc(label)}</td>
+                <td style="font-size:11px;direction:ltr">
+                  ${esc(p.user_id)}
+                </td>
+              </tr>`;
+          }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <p class="note">عدد الحسابات: ${rows.length}</p>`;
+
+    }catch(e){
+      target.innerHTML=
+        '<p class="bad">فشل تحميل القائمة: '+esc(e.message)+'</p>';
+    }
   }
 };
-window.TEACHER_SLUG = {"رشيد": "rachid", "حمزة": "hamza", "منصف": "mansef", "دهبي": "dahbi", "معاد": "moad", "أحمد": "ahmed", "المغربي": "maghribi", "سعيد": "said", "دوا": "dewa", "ساخي": "sakhi", "فؤاد": "fouad", "أمين": "amine", "خالد": "khaled", "شهبوب": "shahboub"};
-window.openAdminAccounts = async function(cfg){
-  C = cfg;
-  TEACHERS = await api('GET', '/rest/v1/teachers?select=id&order=id');
-  STUDENTS = await api('GET', '/rest/v1/students?select=id,name,level&order=name&limit=2000');
-  const card = document.getElementById('homeBox');
-  card.insertAdjacentHTML('beforeend', `<div class="card"><h2>إنشاء الحسابات (المسؤول)</h2>
-    <select id="aRole" onchange="ADMACC.roleChanged()"><option value="teacher">أستاذ</option><option value="student">تلميذ</option><option value="manager">مسيّر</option></select>
-    <div id="aTeacher"><select id="aTeacherSel">${TEACHERS.map(t=>`<option>${esc(t.id)}</option>`).join('')}</select></div>
-    <div id="aStudent" style="display:none"><select id="aStudentSel">${STUDENTS.map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.level)}) - ${s.id}</option>`).join('')}</select></div>
-    <input id="aUser" placeholder="اسم دخول المسيّر بالإنجليزية (مثل omar)" style="display:none">
-    <input id="aEmail" type="email" placeholder="البريد الإلكتروني (للمسيّر فقط)" style="display:none">
-    <input id="aPass" type="password" placeholder="كلمة مرور مؤقتة">
-    <button class="go" onclick="ADMACC.create()">إنشاء الحساب</button>
-    <div id="aMsg" class="msg"></div>
-    <h3>الحسابات الموجودة</h3><div id="aList"></div></div>`);
-  window.ADMACC = ADM;
-  ADM.list();
+
+window.TEACHER_SLUG = {
+  "رشيد":"rachid",
+  "حمزة":"hamza",
+  "منصف":"mansef",
+  "دهبي":"dahbi",
+  "معاد":"moad",
+  "أحمد":"ahmed",
+  "المغربي":"maghribi",
+  "سعيد":"said",
+  "دوا":"dewa",
+  "ساخي":"sakhi",
+  "فؤاد":"fouad",
+  "أمين":"amine",
+  "خالد":"khaled",
+  "شهبوب":"shahboub"
 };
+
+window.openAdminAccounts=async function(cfg){
+  C=cfg;
+
+  try{
+    TEACHERS=await api(
+      'GET',
+      '/rest/v1/teachers?select=id&order=id'
+    );
+
+    STUDENTS=await api(
+      'GET',
+      '/rest/v1/students?select=id,name,level&order=name&limit=2000'
+    );
+
+  }catch(e){
+    console.error(e);
+    alert('تعذر تحميل البيانات: '+e.message);
+    return;
+  }
+
+  const card=document.getElementById('homeBox');
+
+  if(document.getElementById('adminAccountsCard'))return;
+
+  card.insertAdjacentHTML('beforeend',`
+    <div class="card" id="adminAccountsCard"
+         style="margin-top:16px">
+
+      <h2>إدارة الحسابات</h2>
+
+      <p class="note">
+        إنشاء حسابات الأساتذة والتلاميذ والمسيّرين
+        من داخل التطبيق.
+      </p>
+
+      <label>نوع الحساب</label>
+
+      <select id="aRole"
+        onchange="ADMACC.roleChanged()"
+        style="width:100%">
+
+        <option value="teacher">أستاذ</option>
+        <option value="student">تلميذ</option>
+        <option value="manager">مسيّر</option>
+      </select>
+
+      <div id="aTeacherWrap">
+        <label>الأستاذ</label>
+        <select id="aTeacherSel" style="width:100%">
+          ${TEACHERS.map(t=>`
+            <option value="${esc(t.id)}">
+              ${esc(t.id)}
+            </option>
+          `).join('')}
+        </select>
+      </div>
+
+      <div id="aStudentWrap" style="display:none">
+        <label>التلميذ</label>
+        <select id="aStudentSel" style="width:100%">
+          ${STUDENTS.map(s=>`
+            <option value="${esc(s.id)}">
+              ${esc(s.name)}
+              ${s.level?' — '+esc(s.level):''}
+              (بصمة ${esc(s.id)})
+            </option>
+          `).join('')}
+        </select>
+      </div>
+
+      <div id="aManagerWrap" style="display:none">
+        <label>اسم دخول المسيّر</label>
+        <input id="aManagerUser"
+          placeholder="مثال: omar"
+          autocomplete="off"
+          style="width:100%">
+      </div>
+
+      <label>كلمة المرور</label>
+
+      <input id="aPass"
+        type="password"
+        placeholder="6 أحرف على الأقل"
+        autocomplete="new-password"
+        style="width:100%">
+
+      <button class="go"
+        id="aCreateBtn"
+        onclick="ADMACC.create()"
+        style="width:100%">
+        إنشاء الحساب
+      </button>
+
+      <div id="aMsg" class="msg" role="status"></div>
+
+      <h3>الحسابات الموجودة</h3>
+
+      <button class="del" onclick="ADMACC.list()">
+        تحديث القائمة
+      </button>
+
+      <div id="aList"></div>
+    </div>
+  `);
+
+  window.ADMACC=ADM;
+
+  ADM.roleChanged();
+
+  await ADM.list();
+};
+
 })();
