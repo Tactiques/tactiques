@@ -21,7 +21,15 @@ async function api(method, path, body){
 
   const t = await r.text();
 
-  if(!r.ok) throw new Error(t || ('HTTP ' + r.status));
+  if(!res.ok){
+  throw new Error(
+    (j.error || j.message || 'HTTP '+res.status) +
+    (j.details ? ' | Details: '+j.details : '') +
+    (j.detected_role ? ' | Role: '+j.detected_role : '') +
+    (j.email ? ' | Email: '+j.email : '') +
+    (j.auth_user_id ? ' | User ID: '+j.auth_user_id : '')
+  );
+}
 
   return t ? JSON.parse(t) : null;
 }
