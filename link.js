@@ -19,7 +19,11 @@ const LKG = {};
 const LINK = {
   filter(){
     const q = document.getElementById('lkQ').value.trim().toLowerCase();
-    const list = STUDENTS.filter(s => !q || s.name.toLowerCase().includes(q)).slice(0, 200);
+    const lv = (document.getElementById('lkLevel') || {}).value || 'TC';
+    const inLevel = st => lv === 'TC' ? /^TC/i.test(st.level)
+      : lv === '1Bac' ? /^1Bac/i.test(st.level)
+      : /^2Bac|^2BIOF/i.test(st.level);
+    const list = STUDENTS.filter(s => inLevel(s) && (!q || s.name.toLowerCase().includes(q))).slice(0, 300);
     document.getElementById('lkList').innerHTML = list.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.level)})</option>`).join('');
   },
   async pick(){
@@ -28,7 +32,11 @@ const LINK = {
     const rows = await api('GET', '/rest/v1/student_subjects?student_id=eq.' + sid + '&select=id,group_subject_id,active,start_month,end_month');
     const adj = await api('GET', '/rest/v1/monthly_adjustments?month=eq.' + ym() + '&select=student_subject_id,amount');
     const levelTracks = TRACKS.filter(t => t.level === cur.level);
-    const tIds = levelTracks.map(t => t.id);
+    const tIds = cur.track_id ? [cur.track_id] : [];
+    const levelOpts = [...new Set(STUDENTS.map(x => x.level))].sort().map(l => `<option ${l===cur.level?'selected':''}>${esc(l)}</option>`).join('');
+    const trackOpts = `<option value="">اختر الشعبة</option>` + levelTracks.map(t => `<option value="${t.id}" ${t.id===cur.track_id?'selected':''}>${esc(t.name)}</option>`).join('');
+    const selectors = `<div class="row"><label>القسم: <select onchange="LINK.setLevel(this.value)">${levelOpts}</select></label>
+      <label>الشعبة: <select onchange="LINK.setTrack(this.value)">${trackOpts}</select></label></div>`;
     const subs = SUBJ.filter(x => tIds.includes(x.track_id));
     const groupsHere = GROUPS.filter(g => tIds.includes(g.track_id));
     const groupChecks = groupsHere.map(g => {
@@ -36,7 +44,8 @@ const LINK = {
       const allOn = gsIds.length > 0 && gsIds.every(id => rows.some(r => r.group_subject_id === id && r.active));
       return `<label class="gchk"><input type="checkbox" ${allOn?'checked':''} onchange="LINK.group(${g.id},this.checked)"> ${esc(g.name)}</label>`;
     }).join(' ');
-    document.getElementById('lkBody').innerHTML = `<h3>${esc(cur.name)} - ${esc(cur.level)}</h3>
+    document.getElementById('lkBody').innerHTML = `<h3>${esc(cur.name)}</h3>${selectors}
+      ${!cur.track_id ? '<p class="note">اختر الشعبة لتظهر مواد هذه الشعبة فقط</p>' : ''}
       <h4>الأفواج</h4><div class="groups">${groupChecks || '<span class="note">لا توجد أفواج في هذا المستوى</span>'}</div>
       <h4>المواد</h4>
       <p class="note">الشهر الحالي: ${ym()}. المادة المفعّلة تحمل سعرها الافتراضي. الضغط على السعر يعطي تغيير سعر لهذا الشهر فقط.</p>
@@ -67,6 +76,20 @@ const LINK = {
         msg('تم إلغاء المادة وإبطال دفعات الفترة الحالية');
       }
       LINK.pick();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async setTrack(v){
+    try {
+      await api('PATCH', '/rest/v1/students?id=eq.' + cur.id, { track_id: v ? +v : null }, 'return=minimal');
+      STUDENTS = await api('GET', '/rest/v1/students?select=id,name,level,track_id&order=name&limit=2000');
+      msg('تم حفظ الشعبة'); LINK.pick();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async setLevel(v){
+    try {
+      await api('PATCH', '/rest/v1/students?id=eq.' + cur.id, { level: v, track_id: null }, 'return=minimal');
+      STUDENTS = await api('GET', '/rest/v1/students?select=id,name,level,track_id&order=name&limit=2000');
+      msg('تم حفظ القسم'); LINK.filter(); LINK.pick();
     } catch(e){ msg('خطأ: ' + e.message); }
   },
   async group(gid, on){
@@ -108,11 +131,12 @@ const LINK = {
 window.LINK = LINK;
 window.openLinks = async function(cfg){
   C = cfg;
-  STUDENTS = await api('GET', '/rest/v1/students?select=id,name,level&order=name&limit=2000');
+  STUDENTS = await api('GET', '/rest/v1/students?select=id,name,level,track_id&order=name&limit=2000');
   TRACKS = await api('GET', '/rest/v1/tracks?select=id,level,name');
   GROUPS = await api('GET', '/rest/v1/groups?select=id,track_id,name');
   SUBJ = await api('GET', '/rest/v1/group_subjects?select=id,track_id,group_id,subject,teacher_id,default_price');
   document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>ربط التلاميذ بالمواد (المسؤول)</h2>
+    <select id="lkLevel" onchange="LINK.filter()"><option value="TC">TC</option><option value="1Bac">1Bac</option><option value="2Bac">2Bac</option></select>
     <input id="lkQ" placeholder="ابحث عن التلميذ بالاسم" oninput="LINK.filter()">
     <select id="lkList" size="6" style="width:100%" onchange="LINK.pick()"></select>
     <div id="lkBody"></div><div id="lkMsg" class="msg"></div></div>`);
