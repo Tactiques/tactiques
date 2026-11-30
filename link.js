@@ -8,12 +8,17 @@ async function api(method, path, body, prefer){
   const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
 }
 function msg(t){ const m = document.getElementById('lkMsg'); if (m) m.textContent = t; }
-function ym(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function ym(){ // شهر الفترة: بعد يوم القفل (26) نحن في فترة الشهر التالي
+  const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1;
+  if (d.getDate() > CUTOFF) { m++; if (m > 12) { m = 1; y++; } }
+  return y + '-' + String(m).padStart(2,'0');
+}
+function fmt(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function period(){ // من يوم بعد القفل في الشهر السابق حتى القفل في الشهر الحالي
   const d = new Date(); let y = d.getFullYear(), m = d.getMonth();
   let end = new Date(y, m, CUTOFF), start = new Date(y, m-1, CUTOFF+1);
   if (d.getDate() > CUTOFF) { end = new Date(y, m+1, CUTOFF); start = new Date(y, m, CUTOFF+1); }
-  return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
+  return { start: fmt(start), end: fmt(end) };
 }
 const LKG = {};
 const LK = {
