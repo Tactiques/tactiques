@@ -47,6 +47,20 @@ const ADM = {
     try { await callFn(body); msg('تم إنشاء الحساب'); ADM.list(); }
     catch(e){ msg('خطأ: ' + e.message); }
   },
+  async addTeacher(){
+    const name = document.getElementById('nTName').value.trim();
+    const user = document.getElementById('nTUser').value.trim().toLowerCase();
+    const pass = document.getElementById('nTPass').value;
+    if (!name) { msg('اكتب اسم الأستاذ'); return; }
+    if (!/^[a-z0-9._-]{3,}$/.test(user)) { msg('اسم الدخول بالإنجليزية (3 أحرف على الأقل)'); return; }
+    if (!pass || pass.length < 6) { msg('كلمة المرور 6 أحرف على الأقل'); return; }
+    try {
+      await api('POST', '/rest/v1/teachers', { id: name }, 'return=minimal');
+      await callFn({ role: 'teacher', teacher_id: name, email: user + '@tactiques.local', password: pass });
+      msg('تمت إضافة ' + name + ' وإنشاء حسابه باسم الدخول ' + user);
+      ADM.list();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
   async list(){
     const rows = await api('POST', '/rest/v1/rpc/list_accounts', {});
     const RL = { admin:'مسؤول', manager:'مسيّر', teacher:'أستاذ', student:'تلميذ' };
@@ -109,6 +123,13 @@ window.openAdminAccounts = async function(cfg){
   const card = document.getElementById('homeBox');
   card.insertAdjacentHTML('beforeend', `<div class="card"><h2>إنشاء الحسابات (المسؤول)</h2>
     <h3>حساب واحد</h3>
+    <div class="card" style="background:#fff7f3">
+      <h4>أستاذ جديد</h4>
+      <div class="row"><input id="nTName" placeholder="اسم الأستاذ (مثل سمير)">
+        <input id="nTUser" placeholder="اسم الدخول بالإنجليزية (مثل samir)">
+        <input type="password" id="nTPass" placeholder="كلمة مرور مؤقتة">
+        <button class="go" onclick="ADMACC.addTeacher()">إضافة الأستاذ وإنشاء حسابه</button></div>
+    </div>
     <select id="aRole" onchange="ADMACC.roleChanged()"><option value="teacher">أستاذ</option><option value="student">تلميذ</option><option value="manager">مسيّر</option></select>
     <div id="aTeacher"><select id="aTeacherSel">${TEACHERS.map(t=>`<option>${esc(t.id)}</option>`).join('')}</select></div>
     <div id="aStudent" style="display:none"><select id="aStudentSel">${STUDENTS.map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.level)})</option>`).join('')}</select>
