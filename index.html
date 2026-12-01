@@ -138,7 +138,9 @@ function showHome(email, prof){
   document.getElementById('roleName').textContent = ROLE_LABEL[role] || role;
   document.getElementById('roleHint').textContent = ROLE_HINT[role] || '';
   if (role === 'student' && window.openStudent) window.openStudent({ url: SB_URL, key: SB_KEY, token: TOKEN, studentId: prof.student_id });
+  if (role === 'student' && window.openExchange) window.openExchange({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'student', studentId: prof.student_id });
   if (role === 'teacher' && window.openTeacher) window.openTeacher({ url: SB_URL, key: SB_KEY, token: TOKEN, teacherId: prof.teacher_id });
+  if (role === 'teacher' && window.openExchange) window.openExchange({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'teacher', teacherId: prof.teacher_id });
   if (role === 'manager') managerMenu({ url: SB_URL, key: SB_KEY, token: TOKEN });
   if (role === 'admin') adminMenu({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'admin' });
 }
@@ -181,6 +183,7 @@ function logout(){ TOKEN = null; location.reload(); }
 <script src="admin.js"></script>
 <script src="structure.js"></script>
 <script src="link.js"></script>
+<script src="exchange.js"></script>
 <script src="finance.js"></script>
 <script src="messages_admin.js"></script>
 <script src="journal.js"></script>
