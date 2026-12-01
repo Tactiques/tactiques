@@ -76,8 +76,35 @@ const STU = {
   async thread(){
     const t = document.getElementById('smt').value; if (!t) return;
     const rows = await api('GET', '/rest/v1/messages?student_id=eq.' + C.studentId + '&teacher_id=eq.' + encodeURIComponent(t) + '&order=created_at&select=from_role,body,created_at');
-    document.getElementById('smth').innerHTML = rows.map(r => `<div class="bubble ${r.from_role==='student'?'me':'them'}">${esc(r.body)}</div>`).join('') +
-      `<div class="row"><input id="smtx" placeholder="اكتب رسالة"><button class="go" onclick="STU.send()">إرسال</button></div>`;
+    const files = await api('GET', '/rest/v1/assignments?student_id=eq.' + C.studentId + '&teacher_id=eq.' + encodeURIComponent(t) + '&select=kind,title,file_path,created_at,uploader_role&order=created_at');
+    const items = [
+      ...rows.map(r => ({ t: r.created_at, html: `<div class="bubble ${r.from_role==='student'?'me':'them'}">${esc(r.body)}</div>` })),
+      ...files.map(f => ({ t: f.created_at, html: `<div class="bubble ${f.uploader_role==='student'?'me':'them'}"><b>${f.kind==='homework'?'فرض':(f.kind==='correction'?'تصحيح':'إجابتي')}</b>: ${esc(f.title||'')}
+        <div><button class="go" onclick="STU.openFile('${esc(f.file_path)}')">فتح الملف</button></div></div>` }))
+    ].sort((a,b) => (a.t||'') < (b.t||'') ? -1 : 1);
+    document.getElementById('smth').innerHTML = items.map(i => i.html).join('') +
+      `<div class="row"><input id="smtx" placeholder="اكتب رسالة"><button class="go" onclick="STU.send()">إرسال</button></div>
+       <div class="row"><input id="sTitle" placeholder="عنوان الإجابة"><input type="file" id="sFile"><button class="go" onclick="STU.sendFile()">إرسال إجابة</button></div>`;
+  },
+  async openFile(path){
+    try {
+      const r = await fetch(C.url + '/storage/v1/object/sign/files/' + path, { method:'POST', headers:{ apikey: C.key, Authorization:'Bearer ' + C.token, 'Content-Type':'application/json' }, body: JSON.stringify({ expiresIn: 600 }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status);
+      window.open(C.url + '/storage/v1' + j.signedURL, '_blank');
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async sendFile(){
+    try {
+      const f = document.getElementById('sFile').files[0]; if (!f) { msg('اختر ملفاً'); return; }
+      const t = document.getElementById('smt').value;
+      const uid = JSON.parse(atob(C.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;
+      const path = uid + '/' + Date.now() + '-' + f.name.replace(/[^A-Za-z0-9._-]/g,'_');
+      const r = await fetch(C.url + '/storage/v1/object/files/' + path, { method:'POST', headers:{ apikey: C.key, Authorization:'Bearer ' + C.token, 'x-upsert':'true', 'Content-Type': f.type || 'application/octet-stream' }, body: f });
+      if (!r.ok) throw new Error('رفع الملف: ' + (await r.text()));
+      await api('POST', '/rest/v1/assignments', { teacher_id: t, student_id: C.studentId, kind: 'submission', title: document.getElementById('sTitle').value.trim(),
+        file_path: path, uploader_id: uid, uploader_role: 'student' }, 'return=minimal');
+      STU.thread();
+    } catch(e){ msg('خطأ: ' + e.message); }
   },
   async send(){
     const text = document.getElementById('smtx').value.trim(); if (!text) return;
