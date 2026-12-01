@@ -139,8 +139,8 @@ function showHome(email, prof){
   document.getElementById('roleHint').textContent = ROLE_HINT[role] || '';
   if (role === 'student' && window.openStudent) window.openStudent({ url: SB_URL, key: SB_KEY, token: TOKEN, studentId: prof.student_id });
   if (role === 'teacher' && window.openTeacher) window.openTeacher({ url: SB_URL, key: SB_KEY, token: TOKEN, teacherId: prof.teacher_id });
-  if (role === 'manager' && window.openManager) window.openManager({ url: SB_URL, key: SB_KEY, token: TOKEN });
-  if (role === 'admin') adminMenu({ url: SB_URL, key: SB_KEY, token: TOKEN });
+  if (role === 'manager') managerMenu({ url: SB_URL, key: SB_KEY, token: TOKEN });
+  if (role === 'admin') adminMenu({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'admin' });
 }
 
 let ADM_CFG = null, ADM_HEAD = '';
@@ -154,6 +154,16 @@ const ADMIN_TABS = [
   ['journal','سجل العمليات','openJournal']
 ];
 function adminMenu(cfg){ ADM_CFG = cfg; ADM_HEAD = document.getElementById('homeBox').innerHTML; adminGo('link'); }
+const MANAGER_TABS = ADMIN_TABS.filter(t => !['finance','accounts'].includes(t[0]));
+function managerMenu(cfg){ ADM_CFG = Object.assign({}, cfg, { role: 'manager' }); ADM_HEAD = document.getElementById('homeBox').innerHTML; managerGo('link'); }
+function managerGo(k){
+  const box = document.getElementById('homeBox');
+  box.innerHTML = ADM_HEAD + '<div class="atabs">' + MANAGER_TABS.map(([key,label]) =>
+    '<button class="' + (key===k?'on':'') + '" onclick="managerGo(\'' + key + '\')">' + label + '</button>').join('') + '</div>';
+  document.body.classList.add('admin');
+  const fn = MANAGER_TABS.find(t => t[0] === k)[2];
+  if (window[fn]) window[fn](ADM_CFG);
+}
 function adminGo(k){
   const box = document.getElementById('homeBox');
   box.innerHTML = ADM_HEAD + '<div class="atabs">' + ADMIN_TABS.map(([key,label]) =>
@@ -169,7 +179,7 @@ function logout(){ TOKEN = null; location.reload(); }
 <script src="student.js"></script>
 <script src="import.js"></script>
 <script src="admin.js"></script>
-<script src="structure.js"></script>
+<script src="structure_v5.js"></script>
 <script src="link.js"></script>
 <script src="finance.js"></script>
 <script src="messages_admin.js"></script>
