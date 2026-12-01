@@ -31,11 +31,21 @@ function monthOptions(){
   for (let i = -6; i <= 1; i++) { const x = new Date(d.getFullYear(), d.getMonth()+i, 1); out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); }
   return out.reverse();
 }
-const TABS = [['acc','حسابي الشهري'],['stu','تلاميذي'],['msg','المحادثات'],['les','الدروس والملفات'],['nts','الملاحظات']];
+const TABS = [['acc','حسابي الشهري'],['arc','شتنبر 2026'],['stu','تلاميذي'],['msg','المحادثات'],['les','الدروس والملفات'],['nts','الملاحظات']];
 function tabs(){ return `<div class="mtabs">${TABS.map(([k,l])=>`<button onclick="TCH.go('${k}')">${l}</button>`).join('')}</div><div id="tMsg" class="msg"></div><div id="tBody"></div>`; }
 
 const TCH = {
-  go(k){ ({ acc: TCH.acc, stu: TCH.stu, msg: TCH.msgs, les: TCH.les, nts: TCH.nts })[k](); },
+  go(k){ ({ acc: TCH.acc, arc: TCH.arc, stu: TCH.stu, msg: TCH.msgs, les: TCH.les, nts: TCH.nts })[k](); },
+  async arc(){
+    const t = await api('GET', '/rest/v1/archive_teachers?month=eq.2026-09&select=pay,students');
+    const st = await api('GET', '/rest/v1/archive_students?month=eq.2026-09&select=idx,name,price&order=idx');
+    const pay = t.length ? Number(t[0].pay) : 0;
+    body().innerHTML = `<h3>شتنبر 2026</h3>
+      <div class="kpi">اجرتي<b>${pay.toLocaleString('en-US', {maximumFractionDigits:2})}</b></div>
+      <div class="kpi">عدد التلاميذ<b>${st.length}</b></div>
+      <table><tr><th>#</th><th class="n">التلميذ</th><th>السعر</th></tr>
+      ${st.map(x => `<tr><td>${x.idx}</td><td class="n">${esc(x.name)}</td><td>${Number(x.price).toLocaleString('en-US')}</td></tr>`).join('') || '<tr><td colspan="3" class="note">لا يوجد أرشيف بعد</td></tr>'}</table>`;
+  },
   async acc(){
     const opts = monthOptions();
     const ym = (document.getElementById('tm') || {}).value || opts[opts.length-1];
