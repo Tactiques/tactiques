@@ -48,12 +48,13 @@ const LINK = {
       const allOn = gsIds.length > 0 && gsIds.every(id => rows.some(r => r.group_subject_id === id && r.active));
       return `<label class="gchk"><input type="checkbox" ${allOn?'checked':''} onchange="LINK.group(${g.id},this.checked)"> ${esc(g.name)}</label>`;
     }).join(' ');
+    const payIds = rows.filter(r => r.active).map(r => r.id);
     document.getElementById('lkBody').innerHTML = `<h3>${esc(cur.name)}</h3>${selectors}
       ${!cur.track_id ? '<p class="note">اختر الشعبة لتظهر مواد هذه الشعبة فقط</p>' : ''}
       <h4>الأفواج</h4><div class="groups">${groupChecks || '<span class="note">لا توجد أفواج في هذا المستوى</span>'}</div>
       <h4>المواد</h4>
       <p class="note">الشهر الحالي: ${ym()}. المادة المفعّلة تحمل سعرها الافتراضي. الضغط على السعر يعطي تغيير سعر لهذا الشهر فقط.</p>
-      <table><tr><th class="n">المسار</th><th>المادة</th><th>الفوج</th><th>الأستاذ</th><th>السعر</th><th>مفعّلة</th><th>الحالة لهذا الشهر</th><th>تسجيل دفعة</th></tr>
+      <table><tr><th class="n">المسار</th><th>المادة</th><th>الفوج</th><th>الأستاذ</th><th>السعر</th><th>مفعّلة</th><th>المتبقي لهذا الشهر</th><th>الحالة لهذا الشهر</th><th>تسجيل دفعة</th></tr>
       ${subs.map(x => {
         const t = levelTracks.find(t => t.id === x.track_id) || {};
         const g = GROUPS.find(g => g.id === x.group_id) || {};
@@ -65,13 +66,14 @@ const LINK = {
           <td><button class="del" onclick="LINK.price(${x.id},${price},${r?r.id:0})">${Number(price).toLocaleString('en-US')}${a?' *':''}</button></td>
           <td><input type="checkbox" ${on?'checked':''} onchange="LINK.toggle(${x.id},this.checked,${r?r.id:0})"></td>
           ${(() => { const paid = pays.filter(p => p.student_subject_id === (r && r.id)).reduce((a,p) => a + Number(p.amount), 0);
-            if (!r || !r.active) return '<td class="note">-</td><td class="note">-</td>';
+            if (!r || !r.active) return '<td class="note">-</td><td class="note">-</td><td class="note">-</td>';
             const st = paid >= price ? '<span class="ok">مؤدّى</span>' : (paid > 0 ? '<span class="warn">جزئي ' + paid + '</span>' : '<span class="bad">غير مؤدّى</span>');
             const lastPays = pays.filter(p => p.student_subject_id === r.id);
             const cancelBtns = lastPays.map(p => `<button class="del" onclick="LINK.cancelPay(${p.id})">إلغاء دفعة ${Number(p.amount)}</button>`).join(' ');
-            return `<td>${st}</td><td><input type="number" id="pay${r.id}" value="${Math.max(0, price - paid)}" style="width:90px"> <button class="go" onclick="LINK.pay(${r.id})">تسجيل</button><div>${cancelBtns}</div></td>`; })()}
+            const remain = Math.max(0, price - paid);
+            return `<td><b>${remain.toLocaleString('en-US')}</b></td><td>${st}</td><td><input type="number" id="pay${r.id}" value="${Math.max(0, price - paid)}" style="width:90px"> <button class="go" onclick="LINK.pay(${r.id})">تسجيل</button><div>${cancelBtns}</div></td>`; })()}
           </tr>`;
-      }).join('') || '<tr><td colspan="6" class="note">لا توجد مواد لهذا المستوى بعد</td></tr>'}</table>`;
+      }).join('') || '<tr><td colspan="6" class="note">لا توجد مواد لهذا المستوى بعد</td></tr>'}</table><div class="row" style="margin-top:12px"><button class="go" onclick="LINK.confirmPay(${JSON.stringify(payIds)})">تأكيد الدفع لكل المواد</button></div>`;
   },
   async toggle(gsId, on, ssId){
     try {
@@ -110,6 +112,18 @@ const LINK = {
       const d = new Date().toISOString().slice(0,10);
       await api('POST', '/rest/v1/payments', { student_subject_id: ssId, cover_month: ym(), paid_on: d, amount: v, note: '' }, 'return=minimal');
       msg('تم تسجيل الدفعة'); LINK.pick();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async confirmPay(ids){
+    try {
+      const d = new Date().toISOString().slice(0,10), rows = [];
+      (ids || []).forEach(id => {
+        const el = document.getElementById('pay' + id); const v = el ? +el.value : 0;
+        if (v > 0) rows.push({ student_subject_id: id, cover_month: ym(), paid_on: d, amount: v, note: '' });
+      });
+      if (!rows.length) { msg('لا توجد مبالغ مدخلة للتأكيد'); return; }
+      await api('POST', '/rest/v1/payments', rows, 'return=minimal');
+      msg('تم تأكيد دفع ' + rows.length + ' مادة'); LINK.pick();
     } catch(e){ msg('خطأ: ' + e.message); }
   },
   async cancelPay(id){
