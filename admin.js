@@ -56,7 +56,7 @@ const ADM = {
     if (!/^[a-z0-9._-]{3,}$/.test(user)) { msg('اسم الدخول بالإنجليزية (3 أحرف على الأقل)'); return; }
     if (!pass || pass.length < 6) { msg('كلمة المرور 6 أحرف على الأقل'); return; }
     try {
-      await api('POST', '/rest/v1/teachers', { id: name }, 'return=minimal');
+      await api('POST', '/rest/v1/teachers', { id: name, name: name, active: true }, 'return=minimal');
       await callFn({ role: 'teacher', teacher_id: name, email: user + '@tactiques.local', password: pass });
       msg('تمت إضافة ' + name + ' وإنشاء حسابه باسم الدخول ' + user);
       ADM.list();
