@@ -1,0 +1,118 @@
+(function(){
+let C = null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+async function api(method, path, body, prefer){
+  const h = { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' };
+  if (prefer) h.Prefer = prefer;
+  const r = await fetch(C.url + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
+}
+function msg(t){ const m = document.getElementById('fMsg'); if (m) m.textContent = t; }
+function periodFor(ym){
+  const [y,m] = ym.split('-').map(Number);
+  const end = `${y}-${String(m).padStart(2,'0')}-26`;
+  const pm = m === 1 ? [y-1,12] : [y,m-1];
+  return { start: `${pm[0]}-${String(pm[1]).padStart(2,'0')}-27`, end };
+}
+function months(){
+  const out = []; const d = new Date();
+  for (let i = -6; i <= 1; i++) { const x = new Date(d.getFullYear(), d.getMonth()+i, 1); out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); }
+  return out.reverse();
+}
+async function compute(ym){
+  const p = periodFor(ym);
+  const pays = await api('GET', '/rest/v1/payments?paid_on=gte.' + p.start + '&paid_on=lte.' + p.end + '&select=id,enrollment_id,student_subject_id,amount');
+  const enrRate = {}, grpRate = {};
+  (await api('POST', '/rest/v1/rpc/get_enrollment_rates', {})).forEach(x => enrRate[x.enrollment_id] = Number(x.rate));
+  (await api('POST', '/rest/v1/rpc/get_group_rates', {})).forEach(x => grpRate[x.group_subject_id] = Number(x.rate));
+  const enr = await api('GET', '/rest/v1/enrollments?select=id,class_id');
+  const cls = await api('GET', '/rest/v1/classes?select=id,teacher_id');
+  const ss = await api('GET', '/rest/v1/student_subjects?select=id,group_subject_id');
+  const gs = await api('GET', '/rest/v1/group_subjects?select=id,teacher_id');
+  const eT = {}; enr.forEach(e => { const c = cls.find(x => x.id === e.class_id); eT[e.id] = c ? c.teacher_id : null; });
+  const sT = {}; const ssG = {}; ss.forEach(x => ssG[x.id] = x.group_subject_id);
+  gs.forEach(g => sT[g.id] = g.teacher_id);
+  const perTeacher = {}; let collected = 0, teacherPay = 0;
+  pays.forEach(pm => {
+    const amt = Number(pm.amount); collected += amt;
+    let teacher = null, rate = 0;
+    if (pm.enrollment_id) { teacher = eT[pm.enrollment_id]; rate = enrRate[pm.enrollment_id] || 0; }
+    else if (pm.student_subject_id) { const g = ssG[pm.student_subject_id]; teacher = sT[g]; rate = grpRate[g] || 0; }
+    const share = amt * rate; teacherPay += share;
+    if (teacher) perTeacher[teacher] = (perTeacher[teacher] || 0) + share;
+  });
+  const exps = await api('GET', '/rest/v1/expenses?exp_date=gte.' + p.start + '&exp_date=lte.' + p.end + '&select=id,exp_date,category,description,amount&order=exp_date');
+  const advs = await api('GET', '/rest/v1/advances?adv_date=gte.' + p.start + '&adv_date=lte.' + p.end + '&select=id,teacher_id,adv_date,amount,note&order=adv_date');
+  const expTotal = exps.reduce((a,x) => a + Number(x.amount), 0);
+  return { p, collected, teacherPay, expTotal, profit: collected - teacherPay - expTotal, perTeacher, exps, advs };
+}
+const FN = {
+  async profit(ym){
+    const d = await compute(ym);
+    document.getElementById('fBody').innerHTML = `<h3>الأرباح - ${esc(ym)}</h3>
+      <p class="note">الفترة: من ${d.p.start} إلى ${d.p.end}</p>
+      <table><tr><th class="n">البند</th><th>المبلغ</th></tr>
+      <tr><td class="n">المحصّل</td><td>${num(d.collected)}</td></tr>
+      <tr><td class="n">اجرة الأساتذة</td><td>${num(d.teacherPay)}</td></tr>
+      <tr><td class="n">المصاريف</td><td>${num(d.expTotal)}</td></tr>
+      <tr><td class="n"><b>الربح الصافي</b></td><td><b>${num(d.profit)}</b></td></tr></table>`;
+  },
+  async expenses(ym){
+    const d = await compute(ym);
+    document.getElementById('fBody').innerHTML = `<h3>المصاريف - ${esc(ym)}</h3>
+      <table><tr><th class="n">التاريخ</th><th class="n">الفئة</th><th class="n">الوصف</th><th>المبلغ</th><th></th></tr>
+      ${d.exps.map(x => `<tr><td>${esc(x.exp_date)}</td><td class="n">${esc(x.category)}</td><td class="n">${esc(x.description)}</td>
+        <td>${num(x.amount)}</td><td><button class="del" onclick="FIN.delExp(${x.id},'${esc(ym)}')">حذف</button></td></tr>`).join('') || '<tr><td colspan="5" class="note">لا توجد مصاريف في هذه الفترة</td></tr>'}</table>
+      <h4>إضافة مصروف</h4>
+      <div class="row"><input type="date" id="eDate" value="${new Date().toISOString().slice(0,10)}">
+        <input id="eCat" placeholder="الفئة (كراء، هاتف، نظافة...)">
+        <input id="eDesc" placeholder="وصف"><input type="number" id="eAmt" placeholder="المبلغ" style="width:110px">
+        <button class="go" onclick="FIN.addExp('${esc(ym)}')">إضافة</button></div>`;
+  },
+  async teachers(ym){
+    const d = await compute(ym);
+    const teachers = await api('GET', '/rest/v1/teachers?select=id&order=id');
+    document.getElementById('fBody').innerHTML = `<h3>حسابات الأساتذة - ${esc(ym)}</h3>
+      <p class="note">الفترة: من ${d.p.start} إلى ${d.p.end}</p>
+      <table><tr><th class="n">الأستاذ</th><th>المستحق</th><th>التسبيقات</th><th>الرصيد</th></tr>
+      ${teachers.map(t => { const due = d.perTeacher[t.id] || 0;
+        const adv = d.advs.filter(a => a.teacher_id === t.id).reduce((a,x) => a + Number(x.amount), 0);
+        return `<tr><td class="n">${esc(t.id)}</td><td>${num(due)}</td><td>${num(adv)}</td><td><b>${num(due-adv)}</b></td></tr>`; }).join('')}</table>
+      <h4>تسبيق لأستاذ</h4>
+      <div class="row"><select id="aT">${teachers.map(t=>`<option>${esc(t.id)}</option>`).join('')}</select>
+        <input type="number" id="aAmt" placeholder="المبلغ" style="width:110px"><input id="aNote" placeholder="ملاحظة">
+        <button class="go" onclick="FIN.addAdv('${esc(ym)}')">تسجيل التسبيق</button></div>`;
+  },
+  async addExp(ym){
+    try {
+      await api('POST', '/rest/v1/expenses', { exp_date: document.getElementById('eDate').value, category: document.getElementById('eCat').value.trim() || 'عام',
+        description: document.getElementById('eDesc').value.trim(), amount: +document.getElementById('eAmt').value || 0 }, 'return=minimal');
+      msg('تمت إضافة المصروف'); FN.expenses(ym);
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async delExp(id, ym){
+    if (!confirm('حذف هذا المصروف؟')) return;
+    try { await api('DELETE', '/rest/v1/expenses?id=eq.' + id, undefined, 'return=minimal'); FN.expenses(ym); }
+    catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async addAdv(ym){
+    try {
+      await api('POST', '/rest/v1/advances', { teacher_id: document.getElementById('aT').value, adv_date: new Date().toISOString().slice(0,10),
+        amount: +document.getElementById('aAmt').value || 0, note: document.getElementById('aNote').value.trim() }, 'return=minimal');
+      msg('تم تسجيل التسبيق'); FN.teachers(ym);
+    } catch(e){ msg('خطأ: ' + e.message); }
+  }
+};
+window.FIN = FN;
+window.openFinance = function(cfg){
+  C = cfg;
+  const opts = months().map(m => `<option>${m}</option>`).join('');
+  document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>المالية (المسؤول)</h2>
+    <div class="row"><select id="fM" onchange="FIN.show()">${opts}</select>
+      <select id="fK" onchange="FIN.show()"><option value="profit">الأرباح</option><option value="expenses">المصاريف</option><option value="teachers">حسابات الأساتذة</option></select></div>
+    <div id="fMsg" class="msg"></div><div id="fBody">جاري التحميل...</div></div>`);
+  FN.show = () => FN[document.getElementById('fK').value](document.getElementById('fM').value);
+  FN.show();
+};
+})();
