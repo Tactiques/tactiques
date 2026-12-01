@@ -2,13 +2,13 @@
 let C = null;
 const LG = localStorage.getItem('tqLang') === 'fr' ? 'fr' : 'ar';
 const TR = {
-  ar: { title:'المالية (المسؤول)', profit:'الأرباح', expenses:'المصاريف', teachers:'حسابات الأساتذة',
+  ar: { students:'لائحة التلاميذ', name:'الاسم', price:'السعر', title:'المالية (المسؤول)', profit:'الأرباح', expenses:'المصاريف', teachers:'حسابات الأساتذة',
         month:'الشهر', period:'الفترة', from:'من', to:'إلى', collected:'المحصّل', teacherPay:'اجرة الأساتذة',
         expTotal:'المصاريف', net:'الربح الصافي', date:'التاريخ', category:'الفئة', desc:'الوصف', amount:'المبلغ', action:'إجراء',
         del:'حذف', add:'إضافة', addExp:'إضافة مصروف', catPh:'الفئة (كراء، هاتف، نظافة...)', descPh:'وصف', amtPh:'المبلغ',
         noExp:'لا توجد مصاريف في هذه الفترة', teacher:'الأستاذ', due:'المستحق', advances:'التسبيقات', balance:'الرصيد',
         advTitle:'تسبيق لأستاذ', advBtn:'تسجيل التسبيق', advNote:'ملاحظة', confirmDel:'حذف هذا المصروف؟', pickNone:'' },
-  fr: { title:'Finances (administrateur)', profit:'Bénéfices', expenses:'Dépenses', teachers:'Comptes des professeurs',
+  fr: { students:'Liste des élèves', name:'Nom', price:'Prix', title:'Finances (administrateur)', profit:'Bénéfices', expenses:'Dépenses', teachers:'Comptes des professeurs',
         month:'Mois', period:'Période', from:'du', to:'au', collected:'Encaissé', teacherPay:'Rémunération des professeurs',
         expTotal:'Dépenses', net:'Bénéfice net', date:'Date', category:'Catégorie', desc:'Description', amount:'Montant', action:'Action',
         del:'Supprimer', add:'Ajouter', addExp:'Ajouter une dépense', catPh:'Catégorie (loyer, téléphone, nettoyage...)', descPh:'Description', amtPh:'Montant',
@@ -63,8 +63,39 @@ async function compute(ym){
   const expTotal = exps.reduce((a,x) => a + Number(x.amount), 0);
   return { p, collected, teacherPay, expTotal, profit: collected - teacherPay - expTotal, perTeacher, exps, advs };
 }
+async function archiveFor(m){
+  const a = await api('GET', '/rest/v1/archive_months?month=eq.' + m + '&select=*');
+  if (!a.length) return null;
+  const t = await api('GET', '/rest/v1/archive_teachers?month=eq.' + m + '&select=teacher,pay,students&order=teacher');
+  const st = await api('GET', '/rest/v1/archive_students?month=eq.' + m + '&select=teacher,idx,name,price&order=teacher,idx');
+  return { m: a[0], teachers: t, students: st };
+}
 const FN = {
+  async students(ym){
+    const a = await archiveFor(ym);
+    if (!a) { document.getElementById('fBody').innerHTML = '<p class="note">لا يوجد أرشيف لهذا الشهر</p>'; return; }
+    const byT = {}; a.students.forEach(x => (byT[x.teacher] = byT[x.teacher] || []).push(x));
+    document.getElementById('fBody').innerHTML = `<h3>${t('students')} - ${esc(ym)}</h3>` + Object.keys(byT).map(tc =>
+      `<h4>${esc(tc)} (${byT[tc].length})</h4><table><tr><th class="n">#</th><th class="n">${t('name')}</th><th>${t('price')}</th></tr>
+       ${byT[tc].map(x => `<tr><td>${x.idx}</td><td class="n">${esc(x.name)}</td><td>${num(x.price)}</td></tr>`).join('')}</table>`).join('');
+  },
+  async uploadArchive(){
+    try {
+      const f = document.getElementById('archFile').files[0]; if (!f) { msg('اختر ملف الأرشيف'); return; }
+      const data = JSON.parse(await f.text());
+      const m = data.month;
+      await api('DELETE', '/rest/v1/archive_students?month=eq.' + m, undefined, 'return=minimal');
+      await api('DELETE', '/rest/v1/archive_teachers?month=eq.' + m, undefined, 'return=minimal');
+      await api('POST', '/rest/v1/archive_months?on_conflict=month', { month: m, income: data.income, expenses: data.expenses, profit: data.profit, source: data.source }, 'resolution=merge-duplicates,return=minimal');
+      await api('POST', '/rest/v1/archive_teachers', data.teachers.map(x => ({ month: m, teacher: x.teacher, pay: x.pay, students: x.students })), 'return=minimal');
+      const rows = data.students.map(x => ({ month: m, teacher: x.teacher, idx: x.idx, name: x.name, price: x.price }));
+      for (let i = 0; i < rows.length; i += 200) await api('POST', '/rest/v1/archive_students', rows.slice(i, i+200), 'return=minimal');
+      msg('تم رفع أرشيف ' + m); FN.show();
+    } catch(e){ msg('Erreur / خطأ: ' + e.message); }
+  },
   async profit(ym){
+    const a = await archiveFor(ym);
+    if (a) { const x = a.m; document.getElementById('fBody').innerHTML = `<h3>${t('profit')} - ${esc(ym)} (أرشيف)</h3><table><tr><th class="n">${t('action')}</th><th>${t('amount')}</th></tr><tr><td class="n">${t('collected')}</td><td>${num(x.income)}</td></tr><tr><td class="n">${t('expTotal')}</td><td>${num(x.expenses)}</td></tr><tr><td class="n"><b>${t('net')}</b></td><td><b>${num(x.profit)}</b></td></tr></table>`; return; }
     const d = await compute(ym);
     document.getElementById('fBody').innerHTML = `<h3>${t('profit')} - ${esc(ym)}</h3>
       <p class="note">${t('period')}: ${t('from')} ${d.p.start} ${t('to')} ${d.p.end}</p>
@@ -87,6 +118,8 @@ const FN = {
         <button class="go" onclick="FIN.addExp('${esc(ym)}')">${t('add')}</button></div>`;
   },
   async teachers(ym){
+    const a = await archiveFor(ym);
+    if (a) { document.getElementById('fBody').innerHTML = `<h3>${t('teachers')} - ${esc(ym)} (أرشيف)</h3><table><tr><th class="n">${t('teacher')}</th><th>${t('teacherPay')}</th><th>${t('students')}</th></tr>${a.teachers.map(x => `<tr><td class="n">${esc(x.teacher)}</td><td>${num(x.pay)}</td><td>${x.students}</td></tr>`).join('')}</table>`; return; }
     const d = await compute(ym);
     const teachers = await api('GET', '/rest/v1/teachers?select=id&order=id');
     document.getElementById('fBody').innerHTML = `<h3>${t('teachers')} - ${esc(ym)}</h3>
@@ -126,7 +159,8 @@ window.openFinance = function(cfg){
   const opts = months().map(m => `<option>${m}</option>`).join('');
   document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>${t('title')}</h2>
     <div class="row"><select id="fM" onchange="FIN.show()">${opts}</select>
-      <select id="fK" onchange="FIN.show()"><option value="profit">${t('profit')}</option><option value="expenses">${t('expenses')}</option><option value="teachers">${t('teachers')}</option></select></div>
+      <select id="fK" onchange="FIN.show()"><option value="profit">${t('profit')}</option><option value="expenses">${t('expenses')}</option><option value="teachers">${t('teachers')}</option><option value="students">${t('students')}</option></select></div>
+    <div class="row"><input type="file" id="archFile" accept=".json"><button class="go" onclick="FIN.uploadArchive()">رفع أرشيف الشهر</button></div>
     <div id="fMsg" class="msg"></div><div id="fBody"></div></div>`);
   FN.show = () => FN[document.getElementById('fK').value](document.getElementById('fM').value);
   FN.show();
