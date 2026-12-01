@@ -10,7 +10,7 @@ async function api(path){
 function summary(d){
   if (!d) return '';
   const parts = [];
-  ['amount','price','default_price','rate','month','cover_month','paid_on','active','subject','name'].forEach(k => {
+  ['amount','receipt_no','price','default_price','rate','month','cover_month','paid_on','active','subject','name'].forEach(k => {
     if (d[k] !== undefined && d[k] !== null) parts.push(k + ': ' + d[k]);
   });
   return parts.join(' | ');
