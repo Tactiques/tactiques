@@ -32,9 +32,9 @@ function periodFor(ym){
   return { start: `${pm[0]}-${String(pm[1]).padStart(2,'0')}-27`, end };
 }
 function months(){
-  const out = []; const d = new Date();
-  for (let i = -6; i <= 1; i++) { const x = new Date(d.getFullYear(), d.getMonth()+i, 1); out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); }
-  return out.reverse();
+  // الشهر الحالي فقط: الأشهر السابقة تُقفل ولا تدخل في الحساب
+  const d = new Date(); const dd = d.getDate() >= 27 ? new Date(d.getFullYear(), d.getMonth()+1, 1) : new Date(d.getFullYear(), d.getMonth(), 1);
+  return [dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')];
 }
 async function compute(ym){
   const p = periodFor(ym);
@@ -71,6 +71,12 @@ async function archiveFor(m){
   return { m: a[0], teachers: t, students: st };
 }
 const FN = {
+  async settlements(){
+    const rows = await api('GET', '/rest/v1/teacher_settlements?select=teacher,period_end,due,advances,settled&order=period_end.desc,teacher');
+    document.getElementById('fBody').innerHTML = `<h3>التخليص الشهري للأساتذة</h3>
+      <table><tr><th class="n">الأستاذ</th><th>نهاية الفترة</th><th>المستحق</th><th>التسبيقات</th><th>المخلّص</th></tr>
+      ${rows.map(r => `<tr><td class="n">${esc(r.teacher)}</td><td>${esc(r.period_end)}</td><td>${num(r.due)}</td><td>${num(r.advances)}</td><td><b>${num(r.settled)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="note">لا توجد تخليصات بعد</td></tr>'}</table>`;
+  },
   async students(ym){
     const a = await archiveFor(ym);
     if (!a) { document.getElementById('fBody').innerHTML = '<p class="note">لا يوجد أرشيف لهذا الشهر</p>'; return; }
@@ -159,7 +165,7 @@ window.openFinance = function(cfg){
   const opts = months().map(m => `<option>${m}</option>`).join('');
   document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>${t('title')}</h2>
     <div class="row"><select id="fM" onchange="FIN.show()">${opts}</select>
-      <select id="fK" onchange="FIN.show()"><option value="profit">${t('profit')}</option><option value="expenses">${t('expenses')}</option><option value="teachers">${t('teachers')}</option><option value="students">${t('students')}</option></select></div>
+      <select id="fK" onchange="FIN.show()"><option value="profit">${t('profit')}</option><option value="expenses">${t('expenses')}</option><option value="teachers">${t('teachers')}</option><option value="students">${t('students')}</option><option value="settlements">التخليص الشهري</option></select></div>
     <div class="row"><input type="file" id="archFile" accept=".json"><button class="go" onclick="FIN.uploadArchive()">رفع أرشيف الشهر</button></div>
     <div id="fMsg" class="msg"></div><div id="fBody"></div></div>`);
   FN.show = () => FN[document.getElementById('fK').value](document.getElementById('fM').value);
