@@ -67,13 +67,14 @@ const LINK = {
           <td><input type="checkbox" ${on?'checked':''} onchange="LINK.toggle(${x.id},this.checked,${r?r.id:0})"></td>
           ${(() => { const paid = pays.filter(p => p.student_subject_id === (r && r.id)).reduce((a,p) => a + Number(p.amount), 0);
             if (!r || !r.active) return '<td class="note">-</td><td class="note">-</td><td class="note">-</td>';
-            const st = paid >= price ? '<span class="ok">مؤدّى</span>' : (paid > 0 ? '<span class="warn">جزئي ' + paid + '</span>' : '<span class="bad">غير مؤدّى</span>');
+            const rcn = ((pays.find(p => p.student_subject_id === r.id) || {}).receipt_no) || '';
+            const st = (paid >= price ? '<span class="ok">مؤدّى</span>' : (paid > 0 ? '<span class="warn">جزئي ' + paid + '</span>' : '<span class="bad">غير مؤدّى</span>')) + (rcn ? ' <span class="note">وصل ' + rcn + '</span>' : '');
             const lastPays = pays.filter(p => p.student_subject_id === r.id);
             const cancelBtns = lastPays.map(p => `<button class="del" onclick="LINK.cancelPay(${p.id})">إلغاء دفعة ${Number(p.amount)}</button>`).join(' ');
             const remain = Math.max(0, price - paid);
             return `<td><b>${remain.toLocaleString('en-US')}</b></td><td>${st}</td><td><input type="number" id="pay${r.id}" value="${Math.max(0, price - paid)}" style="width:90px"> <button class="go" onclick="LINK.pay(${r.id})">تسجيل</button><div>${cancelBtns}</div></td>`; })()}
           </tr>`;
-      }).join('') || '<tr><td colspan="6" class="note">لا توجد مواد لهذا المستوى بعد</td></tr>'}</table><div class="row" style="margin-top:12px"><button class="go" onclick="LINK.confirmPay(${JSON.stringify(payIds)})">تأكيد الدفع لكل المواد</button></div>`;
+      }).join('') || '<tr><td colspan="6" class="note">لا توجد مواد لهذا المستوى بعد</td></tr>'}</table><div class="row" style="margin-top:12px"><input id="rcpt" maxlength="4" inputmode="numeric" placeholder="رقم الوصل (4 أرقام)" style="width:180px"><button class="go" onclick="LINK.confirmPay(${JSON.stringify(payIds)})">تأكيد الدفع لكل المواد</button></div>`;
   },
   async toggle(gsId, on, ssId){
     try {
@@ -105,21 +106,28 @@ const LINK = {
       msg('تم حفظ القسم'); LINK.filter(); LINK.pick();
     } catch(e){ msg('خطأ: ' + e.message); }
   },
+  rcpt(){
+    const v = (document.getElementById('rcpt') || {}).value || '';
+    if (!/^[0-9]{4}$/.test(v.trim())) { throw new Error('أدخل رقم الوصل (4 أرقام) قبل تأكيد الدفع'); }
+    return v.trim();
+  },
   async pay(ssId){
     try {
       const v = +document.getElementById('pay' + ssId).value || 0;
       if (v <= 0) { msg('أدخل مبلغاً صحيحاً'); return; }
+      const rc = LINK.rcpt();
       const d = new Date().toISOString().slice(0,10);
-      await api('POST', '/rest/v1/payments', { student_subject_id: ssId, cover_month: ym(), paid_on: d, amount: v, note: '' }, 'return=minimal');
+      await api('POST', '/rest/v1/payments', { student_subject_id: ssId, cover_month: ym(), paid_on: d, amount: v, note: '', receipt_no: rc }, 'return=minimal');
       msg('تم تسجيل الدفعة'); LINK.pick();
     } catch(e){ msg('خطأ: ' + e.message); }
   },
   async confirmPay(ids){
     try {
+      const rc = LINK.rcpt();
       const d = new Date().toISOString().slice(0,10), rows = [];
       (ids || []).forEach(id => {
         const el = document.getElementById('pay' + id); const v = el ? +el.value : 0;
-        if (v > 0) rows.push({ student_subject_id: id, cover_month: ym(), paid_on: d, amount: v, note: '' });
+        if (v > 0) rows.push({ student_subject_id: id, cover_month: ym(), paid_on: d, amount: v, note: '', receipt_no: rc });
       });
       if (!rows.length) { msg('لا توجد مبالغ مدخلة للتأكيد'); return; }
       await api('POST', '/rest/v1/payments', rows, 'return=minimal');
