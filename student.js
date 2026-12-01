@@ -30,15 +30,33 @@ const STU = {
     body().innerHTML = `<h3>حالة الخلاص</h3>
       <select id="sm" onchange="STU.status()">${opts.map(o=>`<option ${o===ym?'selected':''}>${o}</option>`).join('')}</select>
       <div id="sst">جاري التحميل...</div>`;
-    const ids = ENR.map(e => e.id);
-    const pays = ids.length ? await api('GET', '/rest/v1/payments?enrollment_id=' + encodeURIComponent(inList(ids)) + '&cover_month=eq.' + ym + '&select=enrollment_id,amount,paid_on') : [];
-    const rows = ENR.map(e => {
-      const c = CLS[e.class_id] || {};
-      const paid = pays.filter(p => p.enrollment_id === e.id).reduce((a,p) => a + Number(p.amount), 0);
-      const st = paid >= e.price ? ['مؤدّى','ok'] : (paid > 0 ? ['جزئي','warn'] : ['غير مؤدّى','bad']);
-      return `<tr><td>${esc(c.level)} - ${esc(c.subject)}</td><td>${Number(e.price).toLocaleString('en-US')}</td><td>${paid.toLocaleString('en-US')}</td><td class="${st[1]}">${st[0]}</td></tr>`;
+    const ss = await api('GET', '/rest/v1/student_subjects?student_id=eq.' + C.studentId + '&active=eq.true&select=id,group_subject_id');
+    const gids = ss.map(x => x.group_subject_id);
+    const gs = gids.length ? await api('GET', '/rest/v1/group_subjects?id=' + encodeURIComponent('in.(' + gids.join(',') + ')') + '&select=id,subject,default_price') : [];
+    const ssIds = ss.map(x => x.id);
+    const adj = ssIds.length ? await api('GET', '/rest/v1/monthly_adjustments?student_subject_id=' + encodeURIComponent('in.(' + ssIds.join(',') + ')') + '&month=eq.' + ym + '&select=student_subject_id,amount') : [];
+    const pays = ssIds.length ? await api('GET', '/rest/v1/payments?student_subject_id=' + encodeURIComponent('in.(' + ssIds.join(',') + ')') + '&cover_month=eq.' + ym + '&select=student_subject_id,amount,receipt_no') : [];
+    const legacyPays = ENR.length ? await api('GET', '/rest/v1/payments?enrollment_id=' + encodeURIComponent('in.(' + ENR.map(e => e.id).join(',') + ')') + '&cover_month=eq.' + ym + '&select=enrollment_id,amount,receipt_no') : [];
+    const rowFor = (name, price, paid, rc) => {
+      const st = paid >= price ? '<span class="ok">مؤدّى</span>' : (paid > 0 ? '<span class="warn">جزئي</span>' : '<span class="bad">غير مؤدّى</span>');
+      return `<tr><td class="n">${esc(name)}</td><td>${Number(price).toLocaleString('en-US')}</td><td>${Number(paid).toLocaleString('en-US')}</td><td>${st}${rc ? ' <span class="note">وصل ' + rc + '</span>' : ''}</td><td>${Number(Math.max(0, price - paid)).toLocaleString('en-US')}</td></tr>`;
+    };
+    const newRows = ss.map(x => {
+      const g = gs.find(y => y.id === x.group_subject_id) || {};
+      const a = adj.find(y => y.student_subject_id === x.id);
+      const price = a ? Number(a.amount) : Number(g.default_price || 0);
+      const ps = pays.filter(p => p.student_subject_id === x.id);
+      const paid = ps.reduce((t,p) => t + Number(p.amount), 0);
+      return rowFor(g.subject || '-', price, paid, (ps[0] || {}).receipt_no);
     });
-    document.getElementById('sst').innerHTML = `<table><tr><th class="n">المادة</th><th>السعر</th><th>المدفوع</th><th>الحالة</th></tr>${rows.join('') || '<tr><td colspan="4" class="note">لا توجد مواد مفعّلة</td></tr>'}</table>`;
+    const oldRows = ENR.map(e => {
+      const c = CLS[e.class_id] || {};
+      const ps = legacyPays.filter(p => p.enrollment_id === e.id);
+      const paid = ps.reduce((t,p) => t + Number(p.amount), 0);
+      return rowFor((c.level || '') + ' - ' + (c.subject || ''), Number(e.price), paid, (ps[0] || {}).receipt_no);
+    });
+    const all = [...newRows, ...oldRows];
+    document.getElementById('sst').innerHTML = `<table><tr><th class="n">المادة</th><th>السعر</th><th>المدفوع</th><th>الحالة</th><th>المتبقي</th></tr>${all.join('') || '<tr><td colspan="5" class="note">لا توجد مواد مفعّلة</td></tr>'}</table>`;
   },
   async lessons(){
     const cids = [...new Set(ENR.map(e => e.class_id))];
