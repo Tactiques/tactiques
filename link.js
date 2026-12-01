@@ -31,6 +31,8 @@ const LINK = {
     cur = STUDENTS.find(s => s.id === sid);
     const rows = await api('GET', '/rest/v1/student_subjects?student_id=eq.' + sid + '&select=id,group_subject_id,active,start_month,end_month');
     const adj = await api('GET', '/rest/v1/monthly_adjustments?month=eq.' + ym() + '&select=student_subject_id,amount');
+    const activeIds = rows.filter(r => r.active).map(r => r.id);
+    const pays = activeIds.length ? await api('GET', '/rest/v1/payments?student_subject_id=in.(' + activeIds.join(',') + ')&cover_month=eq.' + ym() + '&select=id,student_subject_id,amount') : [];
     const lk = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     const base = k => (k.startsWith('2BIOF') ? '2BAC' : k);
     const levelTracks = TRACKS.filter(t => base(lk(cur.level)).startsWith(base(lk(t.level))));
@@ -51,7 +53,7 @@ const LINK = {
       <h4>الأفواج</h4><div class="groups">${groupChecks || '<span class="note">لا توجد أفواج في هذا المستوى</span>'}</div>
       <h4>المواد</h4>
       <p class="note">الشهر الحالي: ${ym()}. المادة المفعّلة تحمل سعرها الافتراضي. الضغط على السعر يعطي تغيير سعر لهذا الشهر فقط.</p>
-      <table><tr><th class="n">المسار</th><th>المادة</th><th>الفوج</th><th>الأستاذ</th><th>السعر</th><th>مفعّلة</th></tr>
+      <table><tr><th class="n">المسار</th><th>المادة</th><th>الفوج</th><th>الأستاذ</th><th>السعر</th><th>مفعّلة</th><th>الحالة لهذا الشهر</th><th>تسجيل دفعة</th></tr>
       ${subs.map(x => {
         const t = levelTracks.find(t => t.id === x.track_id) || {};
         const g = GROUPS.find(g => g.id === x.group_id) || {};
@@ -61,7 +63,14 @@ const LINK = {
         const price = a ? a.amount : x.default_price;
         return `<tr><td class="n">${esc(t.name)}</td><td>${esc(x.subject)}</td><td>${esc(g.name||'-')}</td><td>${esc(x.teacher_id||'-')}</td>
           <td><button class="del" onclick="LINK.price(${x.id},${price},${r?r.id:0})">${Number(price).toLocaleString('en-US')}${a?' *':''}</button></td>
-          <td><input type="checkbox" ${on?'checked':''} onchange="LINK.toggle(${x.id},this.checked,${r?r.id:0})"></td></tr>`;
+          <td><input type="checkbox" ${on?'checked':''} onchange="LINK.toggle(${x.id},this.checked,${r?r.id:0})"></td>
+          ${(() => { const paid = pays.filter(p => p.student_subject_id === (r && r.id)).reduce((a,p) => a + Number(p.amount), 0);
+            if (!r || !r.active) return '<td class="note">-</td><td class="note">-</td>';
+            const st = paid >= price ? '<span class="ok">مؤدّى</span>' : (paid > 0 ? '<span class="warn">جزئي ' + paid + '</span>' : '<span class="bad">غير مؤدّى</span>');
+            const lastPays = pays.filter(p => p.student_subject_id === r.id);
+            const cancelBtns = lastPays.map(p => `<button class="del" onclick="LINK.cancelPay(${p.id})">إلغاء دفعة ${Number(p.amount)}</button>`).join(' ');
+            return `<td>${st}</td><td><input type="number" id="pay${r.id}" value="${Math.max(0, price - paid)}" style="width:90px"> <button class="go" onclick="LINK.pay(${r.id})">تسجيل</button><div>${cancelBtns}</div></td>`; })()}
+          </tr>`;
       }).join('') || '<tr><td colspan="6" class="note">لا توجد مواد لهذا المستوى بعد</td></tr>'}</table>`;
   },
   async toggle(gsId, on, ssId){
@@ -92,6 +101,22 @@ const LINK = {
       await api('PATCH', '/rest/v1/students?id=eq.' + cur.id, { level: v, track_id: null }, 'return=minimal');
       STUDENTS = await api('GET', '/rest/v1/students?select=id,name,level,track_id&order=name&limit=2000');
       msg('تم حفظ القسم'); LINK.filter(); LINK.pick();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async pay(ssId){
+    try {
+      const v = +document.getElementById('pay' + ssId).value || 0;
+      if (v <= 0) { msg('أدخل مبلغاً صحيحاً'); return; }
+      const d = new Date().toISOString().slice(0,10);
+      await api('POST', '/rest/v1/payments', { student_subject_id: ssId, cover_month: ym(), paid_on: d, amount: v, note: '' }, 'return=minimal');
+      msg('تم تسجيل الدفعة'); LINK.pick();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async cancelPay(id){
+    if (!confirm('إلغاء هذه الدفعة نهائياً؟ سيُسجَّل الإلغاء في سجل العمليات.')) return;
+    try {
+      await api('DELETE', '/rest/v1/payments?id=eq.' + id, undefined, 'return=minimal');
+      msg('تم إلغاء الدفعة'); LINK.pick();
     } catch(e){ msg('خطأ: ' + e.message); }
   },
   async group(gid, on){
