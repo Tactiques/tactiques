@@ -51,12 +51,42 @@
   .atabs button{background:#fff;color:#8f2a0c;border:2px solid #c8461a;border-radius:12px;padding:12px 18px;font-size:18px;font-weight:bold;cursor:pointer}
   .atabs button.on{background:#c8461a;color:#fff}
   body.admin main{max-width:1100px}
+
+  /* تحسينات الشكل: الهاتف والحاسوب */
+  :root{--brand:#c8461a;--brand2:#8f2a0c;--ink:#2b1a14;--soft:#fbf3ef;--line:#eedfd6}
+  body{background:linear-gradient(180deg,#fbf6f2,#f4ebe4);color:var(--ink)}
+  header{position:sticky;top:0;z-index:10;flex-wrap:wrap;padding:12px 16px}
+  header b{font-size:18px}
+  .card{border-radius:16px;border:1px solid var(--line);box-shadow:0 4px 14px rgba(43,26,20,.06);margin-bottom:16px}
+  .card h2{font-size:22px;border-bottom:2px solid var(--soft);padding-bottom:8px;margin-bottom:14px}
+  .go,button.go{background:linear-gradient(135deg,var(--brand),var(--brand2));border:none;border-radius:12px;box-shadow:0 2px 6px rgba(200,70,26,.25)}
+  input,select{border:1px solid var(--line);border-radius:12px;background:#fff}
+  input:focus,select:focus{outline:2px solid #f0b59f}
+  table{border-radius:10px;overflow:hidden}
+  th{background:var(--soft)}
+  .atabs{position:sticky;top:64px;z-index:9;background:rgba(251,246,242,.96);padding:10px 0;margin:0 0 12px}
+  .atabs button{box-shadow:0 2px 6px rgba(0,0,0,.05)}
+  .lang{display:flex;gap:6px}
+  .lang button{padding:6px 10px;border:1px solid #fff;border-radius:14px;background:transparent;color:#fff;cursor:pointer;font-size:14px}
+  .lang button.on{background:#fff;color:var(--brand2);font-weight:bold}
+  @media (max-width: 600px){
+    header{padding:10px 12px}
+    header b{font-size:15px}
+    main{padding:0 10px;margin:14px auto}
+    .card{padding:14px}
+    .atabs{top:0}
+    .atabs button{flex:1 1 45%;font-size:16px}
+    table{display:block;overflow-x:auto;white-space:nowrap}
+  }
+  body.fr{direction:ltr} body.fr *{font-family:Arial,Helvetica,sans-serif}
+  body.fr main{text-align:left} body.fr th,body.fr td{text-align:left}
 </style>
 </head>
 <body>
 <header>
   <img alt="شعار Tactiques Formation" src="logo.jpg" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#fff">
   <b>TACTIQUES FORMATION</b>
+  <div class="lang"><button id="langAR" onclick="setLang('ar')">العربية</button><button id="langFR" onclick="setLang('fr')">Français</button></div>
   <span class="sp"></span>
   <button id="pwBtn" onclick="changeMyPassword()" style="display:none;padding:7px 12px;border:1px solid #fff;border-radius:18px;background:transparent;color:#fff;cursor:pointer">تغيير كلمة المرور</button>
   <button id="logout" onclick="logout()">خروج</button>
@@ -92,6 +122,30 @@ const ROLE_HINT = {
   student:'ستظهر هنا لوحة التلميذ: حالة الخلاص والدروس والمراسلة.'
 };
 let TOKEN = null;
+const I18N = {
+  ar: { login:'تسجيل الدخول', email:'اسم الأستاذ أو اسم المسيّر أو رقم البصمة أو البريد', pass:'كلمة المرور', enter:'دخول',
+        logout:'خروج', changePass:'تغيير كلمة المرور', yourRole:'دورك:', hello:'مرحباً:',
+        tabs:{link:'ربط التلاميذ',structure:'هيكل المؤسسة',accounts:'الحسابات',import:'استيراد البيانات',finance:'المالية',msgs:'الرسائل والفروض',journal:'سجل العمليات'} },
+  fr: { login:'Connexion', email:'Nom du professeur, nom du gestionnaire, n° d’empreinte ou e-mail', pass:'Mot de passe', enter:'Entrer',
+        logout:'Déconnexion', changePass:'Changer le mot de passe', yourRole:'Votre rôle :', hello:'Bonjour :',
+        tabs:{link:'Inscriptions',structure:'Structure',accounts:'Comptes',import:'Importer',finance:'Finances',msgs:'Messages et devoirs',journal:'Journal'} }
+};
+let LANG = localStorage.getItem('tqLang') || 'ar';
+function applyLang(){
+  const t = I18N[LANG];
+  document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.body.classList.toggle('fr', LANG === 'fr');
+  document.getElementById('langAR').classList.toggle('on', LANG === 'ar');
+  document.getElementById('langFR').classList.toggle('on', LANG === 'fr');
+  const h2 = document.querySelector('#loginBox h2'); if (h2) h2.textContent = t.login;
+  const em = document.getElementById('email'); if (em) em.placeholder = t.email;
+  const pw = document.getElementById('pass'); if (pw) pw.placeholder = t.pass;
+  const bt = document.querySelector('#loginBox button.go'); if (bt) bt.textContent = t.enter;
+  const lo = document.getElementById('logout'); if (lo) lo.textContent = t.logout;
+  const pb = document.getElementById('pwBtn'); if (pb) pb.textContent = t.changePass;
+}
+function setLang(l){ LANG = l; localStorage.setItem('tqLang', l); applyLang(); }
+
 
 function setMsg(t){ document.getElementById('msg').textContent = t; }
 function uidOf(tok){
@@ -194,6 +248,7 @@ async function changeMyPassword(){
   } catch (e) { alert('خطأ: ' + e.message); }
 }
 function logout(){ TOKEN = null; location.reload(); }
+applyLang();
 </script>
 <script src="manager.js"></script>
 <script src="teacher.js"></script>
