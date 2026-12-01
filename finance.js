@@ -1,14 +1,30 @@
 (function(){
 let C = null;
+const LG = localStorage.getItem('tqLang') === 'fr' ? 'fr' : 'ar';
+const TR = {
+  ar: { title:'المالية (المسؤول)', profit:'الأرباح', expenses:'المصاريف', teachers:'حسابات الأساتذة',
+        month:'الشهر', period:'الفترة', from:'من', to:'إلى', collected:'المحصّل', teacherPay:'اجرة الأساتذة',
+        expTotal:'المصاريف', net:'الربح الصافي', date:'التاريخ', category:'الفئة', desc:'الوصف', amount:'المبلغ', action:'إجراء',
+        del:'حذف', add:'إضافة', addExp:'إضافة مصروف', catPh:'الفئة (كراء، هاتف، نظافة...)', descPh:'وصف', amtPh:'المبلغ',
+        noExp:'لا توجد مصاريف في هذه الفترة', teacher:'الأستاذ', due:'المستحق', advances:'التسبيقات', balance:'الرصيد',
+        advTitle:'تسبيق لأستاذ', advBtn:'تسجيل التسبيق', advNote:'ملاحظة', confirmDel:'حذف هذا المصروف؟', pickNone:'' },
+  fr: { title:'Finances (administrateur)', profit:'Bénéfices', expenses:'Dépenses', teachers:'Comptes des professeurs',
+        month:'Mois', period:'Période', from:'du', to:'au', collected:'Encaissé', teacherPay:'Rémunération des professeurs',
+        expTotal:'Dépenses', net:'Bénéfice net', date:'Date', category:'Catégorie', desc:'Description', amount:'Montant', action:'Action',
+        del:'Supprimer', add:'Ajouter', addExp:'Ajouter une dépense', catPh:'Catégorie (loyer, téléphone, nettoyage...)', descPh:'Description', amtPh:'Montant',
+        noExp:'Aucune dépense sur cette période', teacher:'Professeur', due:'Dû', advances:'Avances', balance:'Solde',
+        advTitle:'Avance à un professeur', advBtn:'Enregistrer l’avance', advNote:'Note', confirmDel:'Supprimer cette dépense ?', pickNone:'' }
+};
+const t = k => TR[LG][k] || TR.ar[k] || k;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const num = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const num = n => Number(n || 0).toLocaleString(LG === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 });
 async function api(method, path, body, prefer){
   const h = { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' };
   if (prefer) h.Prefer = prefer;
   const r = await fetch(C.url + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
-  const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
+  const tx = await r.text(); if (!r.ok) throw new Error(tx || r.status); return tx ? JSON.parse(tx) : null;
 }
-function msg(t){ const m = document.getElementById('fMsg'); if (m) m.textContent = t; }
+function msg(x){ const m = document.getElementById('fMsg'); if (m) m.textContent = x; }
 function periodFor(ym){
   const [y,m] = ym.split('-').map(Number);
   const end = `${y}-${String(m).padStart(2,'0')}-26`;
@@ -31,8 +47,8 @@ async function compute(ym){
   const ss = await api('GET', '/rest/v1/student_subjects?select=id,group_subject_id');
   const gs = await api('GET', '/rest/v1/group_subjects?select=id,teacher_id');
   const eT = {}; enr.forEach(e => { const c = cls.find(x => x.id === e.class_id); eT[e.id] = c ? c.teacher_id : null; });
-  const sT = {}; const ssG = {}; ss.forEach(x => ssG[x.id] = x.group_subject_id);
-  gs.forEach(g => sT[g.id] = g.teacher_id);
+  const ssG = {}; ss.forEach(x => ssG[x.id] = x.group_subject_id);
+  const sT = {}; gs.forEach(g => sT[g.id] = g.teacher_id);
   const perTeacher = {}; let collected = 0, teacherPay = 0;
   pays.forEach(pm => {
     const amt = Number(pm.amount); collected += amt;
@@ -50,68 +66,68 @@ async function compute(ym){
 const FN = {
   async profit(ym){
     const d = await compute(ym);
-    document.getElementById('fBody').innerHTML = `<h3>الأرباح - ${esc(ym)}</h3>
-      <p class="note">الفترة: من ${d.p.start} إلى ${d.p.end}</p>
-      <table><tr><th class="n">البند</th><th>المبلغ</th></tr>
-      <tr><td class="n">المحصّل</td><td>${num(d.collected)}</td></tr>
-      <tr><td class="n">اجرة الأساتذة</td><td>${num(d.teacherPay)}</td></tr>
-      <tr><td class="n">المصاريف</td><td>${num(d.expTotal)}</td></tr>
-      <tr><td class="n"><b>الربح الصافي</b></td><td><b>${num(d.profit)}</b></td></tr></table>`;
+    document.getElementById('fBody').innerHTML = `<h3>${t('profit')} - ${esc(ym)}</h3>
+      <p class="note">${t('period')}: ${t('from')} ${d.p.start} ${t('to')} ${d.p.end}</p>
+      <table><tr><th class="n">${t('action')}</th><th>${t('amount')}</th></tr>
+      <tr><td class="n">${t('collected')}</td><td>${num(d.collected)}</td></tr>
+      <tr><td class="n">${t('teacherPay')}</td><td>${num(d.teacherPay)}</td></tr>
+      <tr><td class="n">${t('expTotal')}</td><td>${num(d.expTotal)}</td></tr>
+      <tr><td class="n"><b>${t('net')}</b></td><td><b>${num(d.profit)}</b></td></tr></table>`;
   },
   async expenses(ym){
     const d = await compute(ym);
-    document.getElementById('fBody').innerHTML = `<h3>المصاريف - ${esc(ym)}</h3>
-      <table><tr><th class="n">التاريخ</th><th class="n">الفئة</th><th class="n">الوصف</th><th>المبلغ</th><th></th></tr>
+    document.getElementById('fBody').innerHTML = `<h3>${t('expenses')} - ${esc(ym)}</h3>
+      <table><tr><th class="n">${t('date')}</th><th class="n">${t('category')}</th><th class="n">${t('desc')}</th><th>${t('amount')}</th><th></th></tr>
       ${d.exps.map(x => `<tr><td>${esc(x.exp_date)}</td><td class="n">${esc(x.category)}</td><td class="n">${esc(x.description)}</td>
-        <td>${num(x.amount)}</td><td><button class="del" onclick="FIN.delExp(${x.id},'${esc(ym)}')">حذف</button></td></tr>`).join('') || '<tr><td colspan="5" class="note">لا توجد مصاريف في هذه الفترة</td></tr>'}</table>
-      <h4>إضافة مصروف</h4>
+        <td>${num(x.amount)}</td><td><button class="del" onclick="FIN.delExp(${x.id},'${esc(ym)}')">${t('del')}</button></td></tr>`).join('') || `<tr><td colspan="5" class="note">${t('noExp')}</td></tr>`}</table>
+      <h4>${t('addExp')}</h4>
       <div class="row"><input type="date" id="eDate" value="${new Date().toISOString().slice(0,10)}">
-        <input id="eCat" placeholder="الفئة (كراء، هاتف، نظافة...)">
-        <input id="eDesc" placeholder="وصف"><input type="number" id="eAmt" placeholder="المبلغ" style="width:110px">
-        <button class="go" onclick="FIN.addExp('${esc(ym)}')">إضافة</button></div>`;
+        <input id="eCat" placeholder="${t('catPh')}"><input id="eDesc" placeholder="${t('descPh')}">
+        <input type="number" id="eAmt" placeholder="${t('amtPh')}" style="width:110px">
+        <button class="go" onclick="FIN.addExp('${esc(ym)}')">${t('add')}</button></div>`;
   },
   async teachers(ym){
     const d = await compute(ym);
     const teachers = await api('GET', '/rest/v1/teachers?select=id&order=id');
-    document.getElementById('fBody').innerHTML = `<h3>حسابات الأساتذة - ${esc(ym)}</h3>
-      <p class="note">الفترة: من ${d.p.start} إلى ${d.p.end}</p>
-      <table><tr><th class="n">الأستاذ</th><th>المستحق</th><th>التسبيقات</th><th>الرصيد</th></tr>
-      ${teachers.map(t => { const due = d.perTeacher[t.id] || 0;
-        const adv = d.advs.filter(a => a.teacher_id === t.id).reduce((a,x) => a + Number(x.amount), 0);
-        return `<tr><td class="n">${esc(t.id)}</td><td>${num(due)}</td><td>${num(adv)}</td><td><b>${num(due-adv)}</b></td></tr>`; }).join('')}</table>
-      <h4>تسبيق لأستاذ</h4>
-      <div class="row"><select id="aT">${teachers.map(t=>`<option>${esc(t.id)}</option>`).join('')}</select>
-        <input type="number" id="aAmt" placeholder="المبلغ" style="width:110px"><input id="aNote" placeholder="ملاحظة">
-        <button class="go" onclick="FIN.addAdv('${esc(ym)}')">تسجيل التسبيق</button></div>`;
+    document.getElementById('fBody').innerHTML = `<h3>${t('teachers')} - ${esc(ym)}</h3>
+      <p class="note">${t('period')}: ${t('from')} ${d.p.start} ${t('to')} ${d.p.end}</p>
+      <table><tr><th class="n">${t('teacher')}</th><th>${t('due')}</th><th>${t('advances')}</th><th>${t('balance')}</th></tr>
+      ${teachers.map(tc => { const due = d.perTeacher[tc.id] || 0;
+        const adv = d.advs.filter(a => a.teacher_id === tc.id).reduce((a,x) => a + Number(x.amount), 0);
+        return `<tr><td class="n">${esc(tc.id)}</td><td>${num(due)}</td><td>${num(adv)}</td><td><b>${num(due-adv)}</b></td></tr>`; }).join('')}</table>
+      <h4>${t('advTitle')}</h4>
+      <div class="row"><select id="aT">${teachers.map(tc=>`<option>${esc(tc.id)}</option>`).join('')}</select>
+        <input type="number" id="aAmt" placeholder="${t('amount')}" style="width:110px"><input id="aNote" placeholder="${t('advNote')}">
+        <button class="go" onclick="FIN.addAdv('${esc(ym)}')">${t('advBtn')}</button></div>`;
   },
   async addExp(ym){
     try {
       await api('POST', '/rest/v1/expenses', { exp_date: document.getElementById('eDate').value, category: document.getElementById('eCat').value.trim() || 'عام',
         description: document.getElementById('eDesc').value.trim(), amount: +document.getElementById('eAmt').value || 0 }, 'return=minimal');
-      msg('تمت إضافة المصروف'); FN.expenses(ym);
-    } catch(e){ msg('خطأ: ' + e.message); }
+      msg(LG === 'fr' ? 'Dépense ajoutée' : 'تمت إضافة المصروف'); FN.expenses(ym);
+    } catch(e){ msg('Erreur: ' + e.message); }
   },
   async delExp(id, ym){
-    if (!confirm('حذف هذا المصروف؟')) return;
+    if (!confirm(t('confirmDel'))) return;
     try { await api('DELETE', '/rest/v1/expenses?id=eq.' + id, undefined, 'return=minimal'); FN.expenses(ym); }
-    catch(e){ msg('خطأ: ' + e.message); }
+    catch(e){ msg('Erreur: ' + e.message); }
   },
   async addAdv(ym){
     try {
       await api('POST', '/rest/v1/advances', { teacher_id: document.getElementById('aT').value, adv_date: new Date().toISOString().slice(0,10),
         amount: +document.getElementById('aAmt').value || 0, note: document.getElementById('aNote').value.trim() }, 'return=minimal');
-      msg('تم تسجيل التسبيق'); FN.teachers(ym);
-    } catch(e){ msg('خطأ: ' + e.message); }
+      msg(LG === 'fr' ? 'Avance enregistrée' : 'تم تسجيل التسبيق'); FN.teachers(ym);
+    } catch(e){ msg('Erreur: ' + e.message); }
   }
 };
 window.FIN = FN;
 window.openFinance = function(cfg){
   C = cfg;
   const opts = months().map(m => `<option>${m}</option>`).join('');
-  document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>المالية (المسؤول)</h2>
+  document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>${t('title')}</h2>
     <div class="row"><select id="fM" onchange="FIN.show()">${opts}</select>
-      <select id="fK" onchange="FIN.show()"><option value="profit">الأرباح</option><option value="expenses">المصاريف</option><option value="teachers">حسابات الأساتذة</option></select></div>
-    <div id="fMsg" class="msg"></div><div id="fBody">جاري التحميل...</div></div>`);
+      <select id="fK" onchange="FIN.show()"><option value="profit">${t('profit')}</option><option value="expenses">${t('expenses')}</option><option value="teachers">${t('teachers')}</option></select></div>
+    <div id="fMsg" class="msg"></div><div id="fBody"></div></div>`);
   FN.show = () => FN[document.getElementById('fK').value](document.getElementById('fM').value);
   FN.show();
 };
