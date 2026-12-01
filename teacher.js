@@ -101,9 +101,11 @@ const TCH = {
         <div><button class="go" onclick="TCH.openFile('${esc(f.file_path)}')">فتح الملف</button></div><div class="note">${esc((f.created_at||'').slice(0,16).replace('T',' '))}</div></div>` }))
     ].sort((a,b) => (a.t||'') < (b.t||'') ? -1 : 1);
     document.getElementById('mth').innerHTML = items.map(i => i.html).join('') +
-      `<div class="row"><input id="mtx" placeholder="اكتب رسالة"><button class="go" onclick="TCH.send(${sid})">إرسال</button></div>
-       <div class="row"><select id="mKind"><option value="homework">فرض</option><option value="correction">تصحيح</option></select>
-       <input id="mTitle" placeholder="عنوان الملف"><input type="file" id="mFile"><button class="go" onclick="TCH.sendFile(${sid})">إرسال ملف</button></div>`;
+      `<div class="card" style="background:#fff7f3">
+        <input id="mtx" placeholder="اكتب رسالة (اختياري)">
+        <div class="row"><select id="mKind"><option value="homework">فرض</option><option value="correction">تصحيح</option></select>
+        <input id="mTitle" placeholder="عنوان الفرض (اختياري)"><input type="file" id="mFile"></div>
+        <button class="go" onclick="TCH.sendAll(${sid})">إرسال</button></div>`;
   },
   async openFile(path){
     try {
@@ -111,6 +113,23 @@ const TCH = {
       const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status);
       window.open(C.url + '/storage/v1' + j.signedURL, '_blank');
     } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async sendAll(sid){
+    try {
+      const text = document.getElementById('mtx').value.trim();
+      const f = document.getElementById('mFile').files[0];
+      if (!text && !f) { msg('اكتب رسالة أو اختر ملفاً'); return; }
+      if (text) await api('POST', '/rest/v1/messages', { teacher_id: C.teacherId, student_id: sid, from_role: 'teacher', body: text }, 'return=minimal');
+      if (f) await TCH.uploadOne(sid, f, document.getElementById('mKind').value, document.getElementById('mTitle').value.trim());
+      TCH.thread();
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async uploadOne(sid, f, kind, title){
+    const uid = JSON.parse(atob(C.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;
+    const path = uid + '/' + Date.now() + '-' + f.name.replace(/[^A-Za-z0-9._-]/g,'_');
+    const r = await fetch(C.url + '/storage/v1/object/files/' + path, { method:'POST', headers:{ apikey: C.key, Authorization:'Bearer ' + C.token, 'x-upsert':'true', 'Content-Type': f.type || 'application/octet-stream' }, body: f });
+    if (!r.ok) throw new Error('رفع الملف: ' + (await r.text()));
+    await api('POST', '/rest/v1/assignments', { teacher_id: C.teacherId, student_id: sid, kind, title, file_path: path, uploader_id: uid, uploader_role: 'teacher' }, 'return=minimal');
   },
   async sendFile(sid){
     try {
