@@ -32,7 +32,8 @@ const LINK = {
     const rows = await api('GET', '/rest/v1/student_subjects?student_id=eq.' + sid + '&select=id,group_subject_id,active,start_month,end_month');
     const adj = await api('GET', '/rest/v1/monthly_adjustments?month=eq.' + ym() + '&select=student_subject_id,amount');
     const lk = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    const levelTracks = TRACKS.filter(t => lk(cur.level).startsWith(lk(t.level)));
+    const base = k => (k.startsWith('2BIOF') ? '2BAC' : k);
+    const levelTracks = TRACKS.filter(t => base(lk(cur.level)).startsWith(base(lk(t.level))));
     const tIds = cur.track_id ? [cur.track_id] : [];
     const levelOpts = [...new Set(STUDENTS.map(x => x.level))].sort().map(l => `<option ${l===cur.level?'selected':''}>${esc(l)}</option>`).join('');
     const trackOpts = `<option value="">اختر الشعبة</option>` + levelTracks.map(t => `<option value="${t.id}" ${t.id===cur.track_id?'selected':''}>${esc(t.name)}</option>`).join('');
