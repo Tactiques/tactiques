@@ -8,9 +8,10 @@ function prefixOf(level){
 }
 function msg(t){ const m = document.getElementById('aMsg'); if (m) m.textContent = t; }
 function bmsg(t){ const m = document.getElementById('bMsg'); if (m) m.textContent = t; }
-async function api(method, path){
+async function api(method, path, body, prefer){
   const h = { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' };
-  const r = await fetch(C.url + path, { method, headers: h });
+  if (prefer) h.Prefer = prefer;
+  const r = await fetch(C.url + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
   const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
 }
 async function callFn(body){
