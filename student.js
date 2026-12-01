@@ -83,14 +83,33 @@ const STU = {
         <div><button class="go" onclick="STU.openFile('${esc(f.file_path)}')">فتح الملف</button></div></div>` }))
     ].sort((a,b) => (a.t||'') < (b.t||'') ? -1 : 1);
     document.getElementById('smth').innerHTML = items.map(i => i.html).join('') +
-      `<div class="row"><input id="smtx" placeholder="اكتب رسالة"><button class="go" onclick="STU.send()">إرسال</button></div>
-       <div class="row"><input id="sTitle" placeholder="عنوان الإجابة"><input type="file" id="sFile"><button class="go" onclick="STU.sendFile()">إرسال إجابة</button></div>`;
+      `<div class="card" style="background:#fff7f3">
+        <input id="smtx" placeholder="اكتب رسالة (اختياري)">
+        <div class="row"><input id="sTitle" placeholder="عنوان الإجابة (اختياري)"><input type="file" id="sFile"></div>
+        <button class="go" onclick="STU.sendAll()">إرسال</button></div>`;
   },
   async openFile(path){
     try {
       const r = await fetch(C.url + '/storage/v1/object/sign/files/' + path, { method:'POST', headers:{ apikey: C.key, Authorization:'Bearer ' + C.token, 'Content-Type':'application/json' }, body: JSON.stringify({ expiresIn: 600 }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status);
       window.open(C.url + '/storage/v1' + j.signedURL, '_blank');
+    } catch(e){ msg('خطأ: ' + e.message); }
+  },
+  async sendAll(){
+    try {
+      const text = document.getElementById('smtx').value.trim();
+      const f = document.getElementById('sFile').files[0];
+      if (!text && !f) { msg('اكتب رسالة أو اختر ملفاً'); return; }
+      const t = document.getElementById('smt').value;
+      if (text) await api('POST', '/rest/v1/messages', { teacher_id: t, student_id: C.studentId, from_role: 'student', body: text }, 'return=minimal');
+      if (f) {
+        const uid = JSON.parse(atob(C.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;
+        const path = uid + '/' + Date.now() + '-' + f.name.replace(/[^A-Za-z0-9._-]/g,'_');
+        const r = await fetch(C.url + '/storage/v1/object/files/' + path, { method:'POST', headers:{ apikey: C.key, Authorization:'Bearer ' + C.token, 'x-upsert':'true', 'Content-Type': f.type || 'application/octet-stream' }, body: f });
+        if (!r.ok) throw new Error('رفع الملف: ' + (await r.text()));
+        await api('POST', '/rest/v1/assignments', { teacher_id: t, student_id: C.studentId, kind: 'submission', title: document.getElementById('sTitle').value.trim(), file_path: path, uploader_id: uid, uploader_role: 'student' }, 'return=minimal');
+      }
+      STU.thread();
     } catch(e){ msg('خطأ: ' + e.message); }
   },
   async sendFile(){
