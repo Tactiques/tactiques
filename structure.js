@@ -1,5 +1,5 @@
 (function(){
-let C = null, TRACKS = [], GROUPS = [], SUBJ = [], TEACH = [];
+let C = null, TRACKS = [], GROUPS = [], SUBJ = [], TEACH = [], HIDE_RATE = false;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(method, path, body, prefer){
   const h = { apikey: C.key, Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' };
@@ -49,18 +49,18 @@ const ST = {
       ${groups.map(g => `<div class="row">${esc(g.name)} <button class="del" onclick="STRUCT.delGroup(${g.id},${id})">حذف</button></div>`).join('') || '<p class="note">لا توجد أفواج، المواد تعمل بدونها</p>'}
       <div class="row"><input id="stNewGroup" placeholder="اسم الفوج (مثل G1)"><button class="go" onclick="STRUCT.addGroup(${id})">إضافة فوج</button></div>`;
     document.getElementById('stSubjects').innerHTML = `<h4>المواد في هذا المسار</h4>
-      <table><tr><th class="n">المادة</th><th>الفوج</th><th>الأستاذ</th><th>السعر</th><th>النسبة</th><th></th></tr>
+      <table><tr><th class="n">المادة</th><th>الفوج</th><th>الأستاذ</th><th>السعر</th>${HIDE_RATE ? '' : '<th>النسبة</th>'}<th></th></tr>
       ${subs.map(s => `<tr><td class="n">${esc(s.subject)}</td>
         <td>${groups.length ? `<select onchange="STRUCT.setGroup(${s.id},this.value,${id})">${groupOpts(s.group_id)}</select>` : '<span class="note">بلا أفواج</span>'}</td>
         <td><select onchange="STRUCT.setTeacher(${s.id},this.value)">${teachOpts(s.teacher_id)}</select></td>
         <td><input type="number" value="${s.default_price}" style="width:80px" onchange="STRUCT.setPrice(${s.id},this.value)"></td>
-        <td><input type="number" step="0.05" value="${s.rate}" style="width:60px" onchange="STRUCT.setRate(${s.id},this.value)"></td>
+        ${HIDE_RATE ? '' : `<td><input type="number" step="0.05" value="${s.rate}" style="width:60px" onchange="STRUCT.setRate(${s.id},this.value)"></td>`}
         <td><button class="del" onclick="STRUCT.delSubj(${s.id},${id})">حذف</button></td></tr>`).join('')}</table>
       <div class="row"><input id="stSub" placeholder="اسم المادة (مثل Math)">
         ${groups.length ? `<select id="stSubGroup">${groupOpts(null)}</select>` : '<input type="hidden" id="stSubGroup" value="">'}
         <select id="stSubTeacher">${teachOpts('')}</select>
         <input id="stSubPrice" type="number" placeholder="السعر" style="width:80px">
-        <input id="stSubRate" type="number" step="0.05" value="0.6" style="width:60px">
+        ${HIDE_RATE ? "" : '<input id="stSubRate" type="number" step="0.05" value="0.6" style="width:60px">'}
         <button class="go" onclick="STRUCT.addSubj(${id})">إضافة مادة</button></div>`;
   },
   async addGroup(trackId){
@@ -82,7 +82,7 @@ const ST = {
       await api('POST', '/rest/v1/group_subjects', { track_id: trackId, group_id: g ? +g : null, subject,
         teacher_id: document.getElementById('stSubTeacher').value || null,
         default_price: +document.getElementById('stSubPrice').value || 0,
-        rate: +document.getElementById('stSubRate').value || 0.6 }, 'return=minimal');
+        rate: HIDE_RATE ? 0.6 : (+document.getElementById('stSubRate').value || 0.6) }, 'return=minimal');
       await reload(); ST.showTrack(trackId); msg('تمت إضافة المادة');
     } catch(e){ msg('خطأ: ' + e.message); }
   },
@@ -99,6 +99,7 @@ const ST = {
 window.STRUCT = ST;
 window.openStructure = async function(cfg){
   C = cfg;
+  HIDE_RATE = cfg.role === 'manager';
   await reload();
   TEACH = await api('GET', '/rest/v1/teachers?select=id&order=id');
   const levels = ST.levels();
