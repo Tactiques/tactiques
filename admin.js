@@ -77,7 +77,8 @@ const ADM = {
     const q = (document.getElementById('aSearch') || {}).value || '';
     const k = q.trim().toLowerCase();
     const rows = all.filter(p => !k || (p.username||'').toLowerCase().includes(k) || (p.student_name||'').toLowerCase().includes(k) || (p.teacher_id||'').toLowerCase().includes(k));
-    document.getElementById('aList').innerHTML = `<input id="aSearch" placeholder="ابحث بالاسم أو اسم الدخول" value="${esc(q)}" oninput="ADMACC.renderAccounts(window.ACC_ROWS)" style="width:100%"><p class="note">عدد الحسابات: ${rows.length} من ${all.length}. كلمات المرور لا تُعرض (مشفّرة)، ويمكن تغييرها بالزر.</p>
+    if (!document.getElementById('aSearch')) document.getElementById('aList').innerHTML = `<input id="aSearch" placeholder="ابحث بالاسم أو اسم الدخول" oninput="ADMACC.renderAccounts(window.ACC_ROWS)" style="width:100%"><div id="aTable"></div>`;
+    document.getElementById('aTable').innerHTML = `<p class="note">عدد الحسابات: ${rows.length} من ${all.length}. كلمات المرور لا تُعرض (مشفّرة)، ويمكن تغييرها بالزر.</p>
       <table><tr><th class="n">الدور</th><th class="n">اسم الدخول</th><th class="n">الاسم</th><th>تغيير كلمة المرور</th></tr>
       ${rows.map(p => `<tr><td>${esc(RL[p.role]||p.role)}</td><td class="n">${esc(p.username)}</td>
         <td class="n">${esc(p.student_name || p.teacher_id || '')}</td>
