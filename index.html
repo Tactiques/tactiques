@@ -58,6 +58,7 @@
   <img alt="شعار Tactiques Formation" src="logo.jpg" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#fff">
   <b>TACTIQUES FORMATION</b>
   <span class="sp"></span>
+  <button id="pwBtn" onclick="changeMyPassword()" style="display:none;padding:7px 12px;border:1px solid #fff;border-radius:18px;background:transparent;color:#fff;cursor:pointer">تغيير كلمة المرور</button>
   <button id="logout" onclick="logout()">خروج</button>
 </header>
 
@@ -134,6 +135,7 @@ function showHome(email, prof){
   document.getElementById('loginBox').style.display = 'none';
   document.getElementById('homeBox').style.display = '';
   document.getElementById('logout').style.display = '';
+  document.getElementById('pwBtn').style.display = '';
   document.getElementById('hello').textContent = 'مرحباً: ' + email;
   document.getElementById('roleName').textContent = ROLE_LABEL[role] || role;
   document.getElementById('roleHint').textContent = ROLE_HINT[role] || '';
@@ -173,6 +175,23 @@ function adminGo(k){
   document.body.classList.add('admin');
   const fn = ADMIN_TABS.find(t => t[0] === k)[2];
   if (window[fn]) window[fn](ADM_CFG);
+}
+async function changeMyPassword(){
+  const a = prompt('كلمة المرور الجديدة (6 أحرف على الأقل):');
+  if (a === null) return;
+  if (a.length < 6) { alert('كلمة المرور 6 أحرف على الأقل'); return; }
+  const b = prompt('أعد كتابة كلمة المرور الجديدة:');
+  if (b !== a) { alert('كلمتا المرور غير متطابقتين'); return; }
+  try {
+    const r = await fetch(SB_URL + '/auth/v1/user', {
+      method: 'PUT',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: a })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.msg || j.error_description || j.message || r.status);
+    alert('تم تغيير كلمة المرور بنجاح');
+  } catch (e) { alert('خطأ: ' + e.message); }
 }
 function logout(){ TOKEN = null; location.reload(); }
 </script>
