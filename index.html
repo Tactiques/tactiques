@@ -144,7 +144,7 @@ function applyLang(){
   const lo = document.getElementById('logout'); if (lo) lo.textContent = t.logout;
   const pb = document.getElementById('pwBtn'); if (pb) pb.textContent = t.changePass;
 }
-function setLang(l){ LANG = l; localStorage.setItem('tqLang', l); applyLang(); }
+function setLang(l){ localStorage.setItem('tqLang', l); location.reload(); }
 
 
 function setMsg(t){ document.getElementById('msg').textContent = t; }
