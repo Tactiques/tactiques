@@ -149,6 +149,7 @@ const ADMIN_TABS = [
   ['structure','هيكل المؤسسة','openStructure'],
   ['accounts','الحسابات','openAdminAccounts'],
   ['import','استيراد البيانات','openImport'],
+  ['finance','المالية','openFinance'],
   ['journal','سجل العمليات','openJournal']
 ];
 function adminMenu(cfg){ ADM_CFG = cfg; ADM_HEAD = document.getElementById('homeBox').innerHTML; adminGo('link'); }
@@ -169,6 +170,7 @@ function logout(){ TOKEN = null; location.reload(); }
 <script src="admin.js"></script>
 <script src="structure.js"></script>
 <script src="link.js"></script>
+<script src="finance.js"></script>
 <script src="journal.js"></script>
 </body>
 </html>
