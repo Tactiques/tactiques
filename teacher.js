@@ -52,6 +52,7 @@ const TCH = {
     body().innerHTML = `<h3>حسابي المالي</h3>
       <label>الفترة المنتهية في يوم ${CUTOFF} من: <select id="tm" onchange="TCH.acc()">${opts.map(o=>`<option ${o===ym?'selected':''}>${o}</option>`).join('')}</select></label>
       <div id="tacc">جاري الحساب...</div>`;
+    const setl = await api('GET', '/rest/v1/teacher_settlements?teacher=eq.' + encodeURIComponent(C.teacherId) + '&select=period_end,due,advances,settled&order=period_end.desc&limit=12');
     const { start, end } = periodFor(ym);
     const ids = CLASSES.map(c => c.id);
     if (!ids.length) { document.getElementById('tacc').innerHTML = '<p class="note">لا توجد أقسام مرتبطة بحسابك.</p>'; return; }
@@ -78,7 +79,10 @@ const TCH = {
       <div class="kpi">المستحق<b>${total.toLocaleString('en-US')}</b></div>
       <div class="kpi">التسبيقات<b>${advTotal.toLocaleString('en-US')}</b></div>
       <div class="kpi">الرصيد<b>${(total-advTotal).toLocaleString('en-US')}</b></div>
-      <table><tr><th class="n">التلميذ</th><th>المادة</th><th>المدفوع</th><th>نسبتي</th><th>نصيبي</th></tr>${lines.join('') || '<tr><td colspan="5" class="note">لا توجد دفعات في هذه الفترة</td></tr>'}</table>`;
+      <h4>التخليص الشهري</h4>
+      <table><tr><th>نهاية الفترة</th><th>المستحق</th><th>التسبيقات</th><th>المخلّص</th></tr>
+        ${setl.map(r => `<tr><td>${esc(r.period_end)}</td><td>${Number(r.due).toLocaleString('en-US')}</td><td>${Number(r.advances).toLocaleString('en-US')}</td><td><b>${Number(r.settled).toLocaleString('en-US')}</b></td></tr>`).join('') || '<tr><td colspan="4" class="note">لا يوجد تخليص بعد</td></tr>'}</table>
+            <table><tr><th class="n">التلميذ</th><th>المادة</th><th>المدفوع</th><th>نسبتي</th><th>نصيبي</th></tr>${lines.join('') || '<tr><td colspan="5" class="note">لا توجد دفعات في هذه الفترة</td></tr>'}</table>`;
   },
   async stu(){
     const enr = await api('GET', '/rest/v1/enrollments?class_id=' + encodeURIComponent(inList(CLASSES.map(c=>c.id))) + '&price=gt.0&select=student_id,class_id');
