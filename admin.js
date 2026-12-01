@@ -73,7 +73,15 @@ const ADM = {
       <table><tr><th class="n">الدور</th><th class="n">اسم الدخول</th><th class="n">الاسم</th><th>تغيير كلمة المرور</th></tr>
       ${rows.map(p => `<tr><td>${esc(RL[p.role]||p.role)}</td><td class="n">${esc(p.username)}</td>
         <td class="n">${esc(p.student_name || p.teacher_id || '')}</td>
-        <td>${p.role === 'admin' ? '-' : `<div class="row"><input type="password" id="np_${p.user_id}" placeholder="كلمة جديدة" style="width:120px"><button class="go" onclick="ADMACC.resetPass('${esc(p.username)}','${esc(p.role)}','${esc(p.teacher_id||'')}','${p.student_id||''}')">تغيير</button></div>`}</td></tr>`).join('')}</table>`;
+        <td>${p.role === 'admin' ? '-' : `<div class="row"><input type="password" id="np_${p.user_id}" placeholder="كلمة جديدة" style="width:120px"><button class="go" onclick="ADMACC.resetPass('${esc(p.username)}','${esc(p.role)}','${esc(p.teacher_id||'')}','${p.student_id||''}')">تغيير</button> <button class="go" onclick="ADMACC.rename('${p.user_id}','${esc(p.username)}')">اسم الدخول</button></div>`}</td></tr>`).join('')}</table>`;
+  },
+  async rename(userId, oldName){
+    const nu = prompt('اسم الدخول الجديد بالإنجليزية (الحالي: ' + oldName + '):');
+    if (!nu) return;
+    try {
+      await callFn({ action: 'rename', user_id: userId, username: nu });
+      msg('تم تغيير اسم الدخول إلى ' + nu.toLowerCase()); ADM.list();
+    } catch(e){ msg('خطأ: ' + e.message); }
   },
   async resetPass(username, role, teacherId, studentId){
     try {
