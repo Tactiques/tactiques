@@ -25,8 +25,8 @@ const ADM = {
   roleChanged(){
     const r = document.getElementById('aRole').value;
     document.getElementById('aTeacher').style.display = r === 'teacher' ? '' : 'none';
-    document.getElementById('aUser').style.display = r === 'manager' ? '' : 'none';
-    document.getElementById('aEmail').style.display = r === 'manager' ? '' : 'none';
+    document.getElementById('aUser').style.display = (r === 'manager' || r === 'admin') ? '' : 'none';
+    document.getElementById('aEmail').style.display = 'none';
     document.getElementById('aStudent').style.display = r === 'student' ? '' : 'none';
   },
   async create(){
@@ -36,6 +36,10 @@ const ADM = {
     if (r === 'teacher') {
       body.teacher_id = document.getElementById('aTeacherSel').value;
       body.email = (window.TEACHER_SLUG||{})[body.teacher_id] + '@tactiques.local';
+    } else if (r === 'admin') {
+      const u = document.getElementById('aUser').value.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,}$/.test(u)) { msg('اسم الدخول بالإنجليزية (3 أحرف على الأقل)'); return; }
+      body.email = u + '@tactiques.local';
     } else if (r === 'manager') {
       const u = document.getElementById('aUser').value.trim().toLowerCase();
       if (!/^[a-z0-9._-]{3,}$/.test(u)) { msg('اسم الدخول بالإنجليزية (3 أحرف على الأقل)'); return; }
@@ -131,7 +135,7 @@ window.openAdminAccounts = async function(cfg){
         <input type="password" id="nTPass" placeholder="كلمة مرور مؤقتة">
         <button class="go" onclick="ADMACC.addTeacher()">إضافة الأستاذ وإنشاء حسابه</button></div>
     </div>
-    <select id="aRole" onchange="ADMACC.roleChanged()"><option value="teacher">أستاذ</option><option value="student">تلميذ</option><option value="manager">مسيّر</option></select>
+    <select id="aRole" onchange="ADMACC.roleChanged()"><option value="teacher">أستاذ</option><option value="student">تلميذ</option><option value="manager">مسيّر</option><option value="admin">مسؤول</option></select>
     <div id="aTeacher"><select id="aTeacherSel">${TEACHERS.map(t=>`<option>${esc(t.id)}</option>`).join('')}</select></div>
     <div id="aStudent" style="display:none"><select id="aStudentSel">${STUDENTS.map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.level)})</option>`).join('')}</select>
       <input id="aStudentUser" placeholder="اسم المستخدم (مثل bf21001)"></div>
