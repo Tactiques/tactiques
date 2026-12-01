@@ -137,6 +137,13 @@ window.openStudent = async function(cfg){
   C = cfg;
   const tabs = TABS.map(([k,l]) => `<button onclick="STU.go('${k}')">${l}</button>`).join('');
   document.getElementById('homeBox').insertAdjacentHTML('beforeend', `<div class="card"><h2>حسابي</h2><div class="mtabs">${tabs}</div><div id="sMsg" class="msg"></div><div id="sBody"></div></div>`);
+  try {
+    const st = await api('GET', '/rest/v1/students?id=eq.' + C.studentId + '&select=name,level');
+    if (st && st[0]) {
+      const h = document.getElementById('hello');
+      if (h) h.textContent = 'مرحباً: ' + st[0].name + ' - ' + st[0].level;
+    }
+  } catch(e) {}
   await STU.load();
   STU.status();
 };
