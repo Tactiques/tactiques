@@ -76,6 +76,7 @@
   <div id="secB" style="display:none">
     <div class="card">
       <div class="row">
+        <input id="rSearch" type="search" placeholder="🔍 ابحث عن التلميذ بالاسم" oninput="rFilterStudents(this.value)" disabled style="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:8px">
         <select id="rLevel" onchange="rLevelChanged(this.value)"><option value="">اختر المستوى</option>
           <option value="TC">TC</option><option value="1Bac">1Bac</option><option value="2Bac">2Bac</option></select>
         <select id="rStudent" onchange="rStudentChanged(this.value)" disabled><option value="">اختر التلميذ</option></select>
@@ -228,12 +229,20 @@ function fillRMonths(){
   if (!RMONTH || !ms.includes(RMONTH)) RMONTH = ms[0];
   $('rMonth').innerHTML = ms.map((m,i) => `<option value="${m}" ${m === RMONTH ? 'selected' : ''}>${MONTH_NAMES[i]} ${m.slice(0,4)}</option>`).join('');
 }
+function rFilterStudents(q){
+  const v = $('rLevel').value;
+  const term = (q || '').trim();
+  const list = STUDENTS.filter(s => v && inLevel(s, v) && (!term || s.name.includes(term))).sort((a,b) => a.name.localeCompare(b.name,'ar'));
+  const keep = RS && list.some(s => s.id === RS.id) ? String(RS.id) : '';
+  $('rStudent').innerHTML = '<option value="">اختر التلميذ</option>' + list.map(s => `<option value="${s.id}">${esc(s.name)}${s.track_id ? '' : ' (بلا مسار)'}</option>`).join('');
+  $('rStudent').value = keep;
+  $('rStudent').disabled = !v;
+  $('rStudent').classList.toggle('picked', !!keep);
+}
 function rLevelChanged(v){
   RS = null; RT = null; rPaint();
-  const list = STUDENTS.filter(s => v && inLevel(s, v)).sort((a,b) => a.name.localeCompare(b.name,'ar'));
-  $('rStudent').innerHTML = '<option value="">اختر التلميذ</option>' + list.map(s => `<option value="${s.id}">${esc(s.name)}${s.track_id ? '' : ' (بلا مسار)'}</option>`).join('');
-  $('rStudent').disabled = !v; $('rStudent').value = '';
-  $('rStudent').classList.remove('picked');
+  $('rSearch').disabled = !v; $('rSearch').value = '';
+  rFilterStudents('');
   $('rTrackBox').innerHTML = ''; $('rSubjects').innerHTML = ''; $('rMsg').textContent = '';
 }
 async function rStudentChanged(v){
