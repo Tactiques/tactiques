@@ -168,12 +168,17 @@ async function loadMonths(){
 
 // ---------- الجدول ----------
 let VISIBLE = [];
+let MFILTER = {};
+function setMFilter(m, v){ MFILTER[m] = v; render(); }
 function render(){
   const ms = seasonMonths(SEASON);
   document.querySelector('thead tr').innerHTML = '<th class="name">التلميذ</th><th>المادة</th>' +
     ms.map((m,i) => `<th>${MONTH_NAMES[i]}</th>`).join('');
-  $('mbtns').innerHTML = '<td></td><td></td>' + ms.map((m,i) =>
-    `<td><button onclick="bulkMonth('${m}',true)">✓ الكل</button><button class="alt" onclick="bulkMonth('${m}',false)">✗ الكل</button></td>`).join('');
+  $('mbtns').innerHTML = '<td></td><td></td>' + ms.map(m =>
+    `<td><select class="mfilter" onchange="setMFilter('${m}', this.value)">
+      <option value="all" ${(MFILTER[m]||'all')==='all'?'selected':''}>الكل</option>
+      <option value="paid" ${MFILTER[m]==='paid'?'selected':''}>مؤدى</option>
+      <option value="unpaid" ${MFILTER[m]==='unpaid'?'selected':''}>غير مؤدى</option></select></td>`).join('');
   if (!LEVEL) { $('grid').innerHTML = '<tr><td colspan="14" class="note">اختر المستوى لعرض التلاميذ</td></tr>'; VISIBLE = []; return; }
   const q = ($('gSearch').value || '').trim().toLowerCase().replace(/\s+/g, ' ');
   VISIBLE = [];
@@ -184,7 +189,12 @@ function render(){
       if (used) VISIBLE.push({ s, x });
     });
   });
-  const rows = VISIBLE;
+  const rows = VISIBLE.filter(({s, x}) => ms.every(m => {
+    const f = MFILTER[m] || 'all';
+    if (f === 'all') return true;
+    const paid = SM.get(s.id + '|' + x.id + '|' + m) === true;
+    return f === 'paid' ? paid : !paid;
+  }));
   $('grid').innerHTML = rows.map(({s, x}) => `<tr>
     <td class="name">${esc(s.name)}</td><td>${esc(x.subject)}</td>
     ${ms.map(m => {
@@ -193,17 +203,6 @@ function render(){
     }).join('')}
   </tr>`).join('') || '<tr><td colspan="14" class="note">لا توجد نتائج</td></tr>';
   $('amsg').textContent = '';
-}
-async function bulkMonth(m, on){
-  if (!VISIBLE.length) { $('amsg').textContent = 'لا توجد خانات ظاهرة'; return; }
-  const label = MONTH_NAMES[seasonMonths(SEASON).indexOf(m)];
-  if (!confirm((on ? 'تحديد كل خانات ' : 'إلغاء أداء كل خانات ') + label + ' للتلاميذ الظاهرين؟')) return;
-  try {
-    const body = VISIBLE.map(({s, x}) => ({ student_id: s.id, group_subject_id: x.id, month: m, active: on }));
-    for (let i = 0; i < body.length; i += 500)
-      await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month', body.slice(i, i + 500), 'resolution=merge-duplicates,return=minimal');
-    await loadMonths(); render();
-  } catch(e){ $('amsg').textContent = 'خطأ: ' + e.message; }
 }
 async function flip(sid, gsid, m){
   try {
