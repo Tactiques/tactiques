@@ -95,7 +95,7 @@
 const SB_URL = 'https://wozyrgkowqlhxituptaq.supabase.co';
 const SB_KEY = 'sb_publishable_h556R_PfrjPvL4RQcqlDhw_yRAjxIuX';
 
-const MONTH_NAMES = ['أكتوبر','نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو'];
+const MONTH_NAMES = ['نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو'];
 let TOKEN = sessionStorage.getItem('tq_token') || '';
 let STUDENTS = [], SUBJ = [], TRACKS = [], SM = new Map(), LEVEL = '', SEASON = null;
 let RS = null, RT = null, RMONTH = '';
@@ -135,14 +135,14 @@ function seasons(){
   return { list: out, current: startY };
 }
 function seasonMonths(y){
-  return [10,11,12,1,2,3,4,5,6].map(m => {
+  return [11,12,1,2,3,4,5,6].map(m => {
     const yy = m >= 9 ? y : y + 1;
     return yy + '-' + String(m).padStart(2,'0');
   });
 }
 function fillSeasons(){
   const sz = seasons();
-  $('season').innerHTML = sz.list.map(y => `<option value="${y}" ${y === sz.current ? 'selected' : ''}>أكتوبر ${y} — يونيو ${y+1}</option>`).join('');
+  $('season').innerHTML = sz.list.map(y => `<option value="${y}" ${y === sz.current ? 'selected' : ''}>نونبر ${y} — يونيو ${y+1}</option>`).join('');
   SEASON = +$('season').value;
 }
 function onSeason(v){ SEASON = +v; RMONTH = ''; fillRMonths(); paintSel(); loadMonths().then(render); }
