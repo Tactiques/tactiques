@@ -83,6 +83,14 @@
         <select id="rStudent" onchange="rStudentChanged(this.value)"><option value="">اختر التلميذ</option></select>
         <select id="rMonth" class="picked" onchange="rMonthChanged(this.value)"></select>
       </div>
+      <button onclick="rToggleNew()" style="margin-top:8px;background:#fff;color:#0f766e;border:2px dashed #0f766e">+ إضافة تلميذ جديد</button>
+      <div id="rNewBox" style="display:none;margin-top:8px">
+        <input id="rNewName" type="text" placeholder="الاسم الكامل للتلميذ" style="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;box-sizing:border-box">
+        <div class="row" style="margin-top:8px">
+          <select id="rNewTrack" class="picked"><option value="">اختر المسار</option></select>
+          <button onclick="rNewSave()">حفظ التلميذ</button>
+        </div>
+      </div>
       <div id="rTrackBox"></div>
       <div id="rSubjects"></div>
       <div id="rMsg" class="msg"></div>
@@ -304,6 +312,38 @@ async function rSaveTrack(){
     RS.track_id = id; RT = id;
     $('rMsg').textContent = 'تم حفظ المسار';
     await rLoadSubjects();
+  } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
+}
+async function rToggleNew(){
+  const box = $('rNewBox');
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  if (!$('rLevel').value) { $('rMsg').textContent = 'اختر المستوى أولاً'; return; }
+  await rEnsureStudents();
+  const lv = $('rLevel').value;
+  $('rNewTrack').innerHTML = '<option value="">اختر المسار</option>' + TRACKS.filter(t => t.level === lv).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  $('rNewName').value = '';
+  box.style.display = 'block';
+  $('rNewName').focus();
+}
+async function rNewSave(){
+  const name = $('rNewName').value.trim().replace(/\s+/g, ' ');
+  const tid = +$('rNewTrack').value;
+  if (!name) { $('rMsg').textContent = 'اكتب اسم التلميذ'; return; }
+  if (!tid) { $('rMsg').textContent = 'اختر المسار'; return; }
+  const key = name.toLowerCase();
+  if (STUDENTS.some(s => String(s.name).trim().replace(/\s+/g, ' ').toLowerCase() === key)) { $('rMsg').textContent = 'هذا التلميذ موجود بالفعل، ابحث عنه في القائمة'; return; }
+  const t = TRACKS.find(x => x.id === tid);
+  const level = t.level === 'TC' ? 'TC' : t.level + ' ' + t.name;
+  try {
+    const rows = await sb('POST', '/rest/v1/students', { name, level, track_id: tid }, 'return=representation');
+    const st = rows[0];
+    STUDENTS.push(st);
+    $('rNewBox').style.display = 'none';
+    $('rSearch').value = '';
+    rFilterStudents('');
+    $('rStudent').value = String(st.id);
+    await rStudentChanged(String(st.id));
+    $('rMsg').textContent = 'تمت إضافة ' + name;
   } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
 }
 async function rMonthChanged(v){ RMONTH = v; if (RS && RT) await rLoadSubjects(); }
