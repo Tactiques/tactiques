@@ -66,8 +66,9 @@
   </div>
 
   <div class="wrap">
+    <input id="gSearch" type="search" placeholder="🔍 ابحث عن تلميذ بالاسم" oninput="render()" style="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">
     <table>
-      <thead><tr><th class="name">التلميذ</th><th>المادة</th></tr></thead>
+      <thead><tr><th class="name">التلميذ</th><th>المادة</th></tr><tr id="mbtns"></tr></thead>
       <tbody id="grid"></tbody>
     </table>
   </div>
@@ -166,29 +167,44 @@ async function loadMonths(){
 }
 
 // ---------- الجدول ----------
+let VISIBLE = [];
 function render(){
   const ms = seasonMonths(SEASON);
   document.querySelector('thead tr').innerHTML = '<th class="name">التلميذ</th><th>المادة</th>' +
     ms.map((m,i) => `<th>${MONTH_NAMES[i]}</th>`).join('');
-  if (!LEVEL) { $('grid').innerHTML = '<tr><td colspan="14" class="note">اختر المستوى لعرض التلاميذ</td></tr>'; return; }
-  const rows = [];
-  STUDENTS.filter(s => inLevel(s, LEVEL) && s.track_id).forEach(s => {
+  $('mbtns').innerHTML = '<td></td><td></td>' + ms.map((m,i) =>
+    `<td><button onclick="bulkMonth('${m}',true)">✓ الكل</button><button class="alt" onclick="bulkMonth('${m}',false)">✗ الكل</button></td>`).join('');
+  if (!LEVEL) { $('grid').innerHTML = '<tr><td colspan="14" class="note">اختر المستوى لعرض التلاميذ</td></tr>'; VISIBLE = []; return; }
+  const q = ($('gSearch').value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  VISIBLE = [];
+  STUDENTS.filter(s => inLevel(s, LEVEL) && s.track_id && (!q || String(s.name).toLowerCase().includes(q))).forEach(s => {
     const subs = SUBJ.filter(x => x.track_id === s.track_id);
     subs.forEach(x => {
       const used = ms.some(m => SM.has(s.id + '|' + x.id + '|' + m));
-      if (used) rows.push({ s, x });
+      if (used) VISIBLE.push({ s, x });
     });
   });
+  const rows = VISIBLE;
   $('grid').innerHTML = rows.map(({s, x}) => `<tr>
     <td class="name">${esc(s.name)}</td><td>${esc(x.subject)}</td>
     ${ms.map(m => {
       const on = SM.get(s.id + '|' + x.id + '|' + m) === true;
       return `<td><button class="cell ${on ? 'ok' : 'no'}" onclick="flip(${s.id},${x.id},'${m}')">${on ? '✓' : '✗'}</button></td>`;
     }).join('')}
-  </tr>`).join('') || '<tr><td colspan="14" class="note">لا توجد مواد مسجلة لهذا المستوى في هذا الموسم</td></tr>';
+  </tr>`).join('') || '<tr><td colspan="14" class="note">لا توجد نتائج</td></tr>';
   $('amsg').textContent = '';
 }
-
+async function bulkMonth(m, on){
+  if (!VISIBLE.length) { $('amsg').textContent = 'لا توجد خانات ظاهرة'; return; }
+  const label = MONTH_NAMES[seasonMonths(SEASON).indexOf(m)];
+  if (!confirm((on ? 'تحديد كل خانات ' : 'إلغاء أداء كل خانات ') + label + ' للتلاميذ الظاهرين؟')) return;
+  try {
+    const body = VISIBLE.map(({s, x}) => ({ student_id: s.id, group_subject_id: x.id, month: m, active: on }));
+    for (let i = 0; i < body.length; i += 500)
+      await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month', body.slice(i, i + 500), 'resolution=merge-duplicates,return=minimal');
+    await loadMonths(); render();
+  } catch(e){ $('amsg').textContent = 'خطأ: ' + e.message; }
+}
 async function flip(sid, gsid, m){
   try {
     const key = sid + '|' + gsid + '|' + m;
