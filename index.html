@@ -273,7 +273,13 @@ async function rStudentChanged(v){
     return;
   }
   RT = RS.track_id;
-  await rLoadSubjects();
+  try { await rLoadSubjects(); }
+  catch(e){ $('rMsg').textContent = 'تعذر تحميل مواد التلميذ: ' + e.message; }
+}
+async function rConfirm(){
+  if (!RS || !RT) { $('rMsg').textContent = 'اختر التلميذ أولاً'; return; }
+  try { await rLoadSubjects(); $('rMsg').textContent = 'تم تأكيد تسجيل ' + RS.name + ' لهذا الشهر'; }
+  catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
 }
 async function rSaveTrack(){
   const id = +$('rTrackSel').value;
@@ -291,7 +297,7 @@ async function rLoadSubjects(){
   const subs = SUBJ.filter(x => x.track_id === RT);
   const on = new Set(subs.filter(x => SM.get(RS.id + '|' + x.id + '|' + RMONTH) === true).map(x => x.id));
   $('rSubjects').innerHTML = `<h3>مواد ${esc(RS.name)}</h3>
-    <div class="row"><button onclick="rAll()">كل المواد</button></div>
+    <div class="row"><button onclick="rAll()">كل المواد</button><button onclick="rConfirm()">تأكيد التسجيل</button></div>
     <table>${subs.map(x => `<tr>
       <td><button class="cell ${on.has(x.id) ? 'ok' : 'no'}" onclick="rToggle(${x.id})">${on.has(x.id) ? '✓' : '✗'}</button></td>
       <td>${esc(x.subject)}</td></tr>`).join('') || '<tr><td class="note">لا توجد مواد لهذا المسار</td></tr>'}</table>`;
