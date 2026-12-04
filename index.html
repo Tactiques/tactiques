@@ -3,265 +3,201 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tactiques Formation - الدخول</title>
+<title>Tactiques - أداء الاشتراكات</title>
 <style>
-  :root{--brand:#c8461a;--brand2:#8f2a0c;--dark:#2b1a14;--bg:#faf6f3;--line:#ecdcd3}
+  :root{--ok:#2e7d32;--okbg:#e8f5e9;--okline:#a5d6a7;--no:#c62828;--nobg:#ffebee;--noline:#ef9a9a;--dark:#2b1a14;--line:#dfe6ec;--head:#eef4f8;--brand:#c8461a;--blue:#1565c0}
   *{box-sizing:border-box}
-  body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--dark);min-height:100vh}
-  header{background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-  header img{width:52px;height:52px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#fff}
-  header b{font-size:19px;letter-spacing:.5px}
-  header .sp{flex:1}
-  #logout{display:none;padding:7px 12px;border:1px solid #fff;border-radius:18px;background:transparent;color:#fff;cursor:pointer}
-  main{max-width:460px;margin:30px auto;padding:0 16px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
-  h2{margin:0 0 14px;color:var(--brand2);font-size:20px}
-  input{width:100%;padding:11px;margin:6px 0;border:1px solid var(--line);border-radius:10px;font-size:15px}
-  button.go{width:100%;padding:12px;border:none;border-radius:10px;background:var(--brand);color:#fff;font-size:16px;cursor:pointer;margin-top:8px}
-  .msg{min-height:22px;color:#c62828;font-size:14px;margin-top:8px}
-  .hello{font-size:17px;margin-bottom:8px}
-  .role{display:inline-block;padding:4px 12px;border-radius:14px;background:#fbeee8;color:var(--brand2);font-weight:bold}
-  .note{font-size:13px;color:#7a6a62;margin-top:14px;line-height:1.7}
-  .mtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-  .mtabs button,.go,.del{padding:8px 12px;border:none;border-radius:8px;background:#c8461a;color:#fff;cursor:pointer;margin:4px 0}
-  .del{background:#7b6f68} select,input{margin:4px;padding:7px;border:1px solid #ecdcd3;border-radius:8px}
-  table{width:100%;border-collapse:collapse;font-size:13px} th,td{border-bottom:1px solid #f3e6df;padding:6px;text-align:center}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .kpi{display:inline-block;min-width:150px;margin:4px;padding:10px;border-radius:10px;background:#fbeee8;border:1px solid #ecdcd3}
-  .kpi b{display:block;font-size:18px;margin-top:3px;color:#8f2a0c}
-  .bubble{margin:6px 0;padding:8px 10px;border-radius:10px;max-width:80%}
-  .me{background:#fde3d6;margin-right:auto} .them{background:#f1f6ef;margin-left:auto}
-  .ok{color:#2e7d32;font-weight:bold} .bad{color:#c62828;font-weight:bold} .warn{color:#b26a00;font-weight:bold}
-
-  /* خط أكبر للقراءة */
-  html{font-size:112%}
-  body{font-size:19px;line-height:1.7}
-  h2{font-size:24px} h3{font-size:21px} h4{font-size:19px}
-  input,select,textarea{font-size:18px;padding:10px;min-height:44px}
-  button,.go,.del,.mtabs button{font-size:18px;padding:12px 16px;min-height:44px}
-  table{font-size:17px} th,td{padding:10px}
-  .note{font-size:16px}
-  .msg{font-size:18px}
-  .kpi b{font-size:22px}
-  .groups{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
-  .gchk{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #ecdcd3;border-radius:10px;background:#fff7f3;font-size:18px}
-  .gchk input{width:22px;height:22px;min-height:0;margin:0}
-  @media (min-width: 900px){ main{max-width:1000px} html{font-size:100%} body{font-size:17px} }
-  .atabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-  .atabs button{background:#fff;color:#8f2a0c;border:2px solid #c8461a;border-radius:12px;padding:12px 18px;font-size:18px;font-weight:bold;cursor:pointer}
-  .atabs button.on{background:#c8461a;color:#fff}
-  body.admin main{max-width:1100px}
-
-  /* تحسينات الشكل: الهاتف والحاسوب */
-  :root{--brand:#c8461a;--brand2:#8f2a0c;--ink:#2b1a14;--soft:#fbf3ef;--line:#eedfd6}
-  body{background:linear-gradient(180deg,#fbf6f2,#f4ebe4);color:var(--ink)}
-  header{position:sticky;top:0;z-index:10;flex-wrap:wrap;padding:12px 16px}
-  header b{font-size:18px}
-  .card{border-radius:16px;border:1px solid var(--line);box-shadow:0 4px 14px rgba(43,26,20,.06);margin-bottom:16px}
-  .card h2{font-size:22px;border-bottom:2px solid var(--soft);padding-bottom:8px;margin-bottom:14px}
-  .go,button.go{background:linear-gradient(135deg,var(--brand),var(--brand2));border:none;border-radius:12px;box-shadow:0 2px 6px rgba(200,70,26,.25)}
-  input,select{border:1px solid var(--line);border-radius:12px;background:#fff}
-  input:focus,select:focus{outline:2px solid #f0b59f}
-  table{border-radius:10px;overflow:hidden}
-  th{background:var(--soft)}
-  .atabs{position:sticky;top:64px;z-index:9;background:rgba(251,246,242,.96);padding:10px 0;margin:0 0 12px}
-  .atabs button{box-shadow:0 2px 6px rgba(0,0,0,.05)}
-  .lang{display:flex;gap:6px}
-  .lang button{padding:6px 10px;border:1px solid #fff;border-radius:14px;background:transparent;color:#fff;cursor:pointer;font-size:14px}
-  .lang button.on{background:#fff;color:var(--brand2);font-weight:bold}
-  @media (max-width: 600px){
-    header{padding:10px 12px}
-    header b{font-size:15px}
-    main{padding:0 10px;margin:14px auto}
-    .card{padding:14px}
-    .atabs{top:0}
-    .atabs button{flex:1 1 45%;font-size:16px}
-    table{display:block;overflow-x:auto;white-space:nowrap}
-  }
-  body.fr{direction:ltr} body.fr *{font-family:Arial,Helvetica,sans-serif}
-  body.fr main{text-align:left} body.fr th,body.fr td{text-align:left}
+  body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7fa;color:var(--dark);padding:12px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+  h1{font-size:20px;margin:0;color:var(--brand)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:10px;font-size:16px;background:#fff;font-family:inherit}
+  select.picked{background:var(--blue) !important;color:#fff !important;border-color:var(--blue) !important}
+  button{padding:10px 14px;border:none;border-radius:10px;background:var(--brand);color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
+  button.alt{background:#607d8b}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1 1 180px}
+  .msg{min-height:20px;color:#c62828;font-size:14px;margin-top:6px}
+  .wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:70vh}
+  table{border-collapse:separate;border-spacing:0;min-width:100%}
+  th,td{border-bottom:1px solid var(--line);text-align:center;padding:6px;white-space:nowrap}
+  th{position:sticky;top:0;background:var(--head);font-size:15px;z-index:2}
+  td.name{position:sticky;right:0;background:var(--head);font-weight:bold;z-index:1;min-width:150px;text-align:right;padding:8px 10px}
+  th.name{right:0;z-index:3}
+  .cell{width:52px;height:46px;border-radius:12px;border:2px solid;font-size:20px;font-weight:bold;cursor:pointer;background:none;padding:0}
+  .cell.ok{background:var(--okbg);border-color:var(--okline);color:var(--ok)}
+  .cell.no{background:var(--nobg);border-color:var(--noline);color:var(--no)}
+  .note{font-size:14px;color:#546e7a}
 </style>
 </head>
 <body>
-<header>
-  <img alt="شعار Tactiques Formation" src="logo.jpg" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#fff">
-  <b>TACTIQUES FORMATION</b>
-  <div class="lang"><button id="langAR" onclick="setLang('ar')">العربية</button><button id="langFR" onclick="setLang('fr')">Français</button></div>
-  <span class="sp"></span>
-  <button id="pwBtn" onclick="changeMyPassword()" style="display:none;padding:7px 12px;border:1px solid #fff;border-radius:18px;background:transparent;color:#fff;cursor:pointer">تغيير كلمة المرور</button>
-  <button id="logout" onclick="logout()">خروج</button>
-</header>
 
-<main>
-  <div class="card" id="loginBox">
-    <h2>تسجيل الدخول</h2>
-    <input id="email" type="email" placeholder="اسم الأستاذ أو اسم المسيّر أو رقم البصمة أو البريد" autocomplete="username">
-    <input id="pass" type="password" placeholder="كلمة المرور" autocomplete="current-password"
-           onkeydown="if(event.key==='Enter')login()">
-    <button class="go" onclick="login()">دخول</button>
-    <div class="msg" id="msg"></div>
-    <p class="note">الحساب يفتحه المسؤول. إذا لم يكن لديك حساب فاطلب من الإدارة.</p>
+<div id="login" class="card" style="max-width:420px;margin:40px auto">
+  <h1>تسجيل الدخول</h1>
+  <input id="email" placeholder="البريد الإلكتروني" autocomplete="username">
+  <input id="pass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+  <button onclick="login()" style="width:100%">دخول</button>
+  <div id="lmsg" class="msg"></div>
+</div>
+
+<div id="app" style="display:none">
+  <header>
+    <h1>أداء الاشتراكات</h1>
+    <button class="alt" onclick="logout()">خروج</button>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <select id="level" onchange="onLevel(this.value)"><option value="">اختر المستوى</option>
+        <option value="TC">TC</option><option value="1Bac">1Bac</option><option value="2Bac">2Bac</option></select>
+      <select id="season" onchange="onSeason(this.value)"></select>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="bulk(true)">تحديد الكل مؤدى</button>
+      <button class="alt" onclick="bulk(false)">إلغاء الكل</button>
+    </div>
+    <p class="note">اضغط على أي خانة لتبديلها: <b style="color:var(--ok)">✓ مؤدية</b>، <b style="color:var(--no)">✗ غير مؤدية</b>.</p>
+    <div id="amsg" class="msg"></div>
   </div>
 
-  <div class="card" id="homeBox" style="display:none">
-    <div class="hello" id="hello"></div>
-    <p>دورك: <span class="role" id="roleName"></span></p>
-    <p class="note" id="roleHint"></p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th class="name">التلميذ</th><th>المادة</th></tr></thead>
+      <tbody id="grid"></tbody>
+    </table>
   </div>
-</main>
+</div>
 
 <script>
-const SB_URL = 'https://wozyrgkowqlhxituptaq.supabase.co';
-const SB_KEY = 'sb_publishable_h556R_PfrjPvL4RQcqlDhw_yRAjxIuX';
-const TEACHER_SLUG = {"رشيد": "rachid", "حمزة": "hamza", "منصف": "mansef", "دهبي": "dahbi", "معاد": "moad", "أحمد": "ahmed", "المغربي": "maghribi", "سعيد": "said", "دوا": "dewa", "ساخي": "sakhi", "فؤاد": "fouad", "أمين": "amine", "خالد": "khaled", "شهبوب": "shahboub"};
-const ROLE_LABEL = { admin:'المسؤول', manager:'المسيّر', teacher:'الأستاذ', student:'التلميذ' };
-const ROLE_HINT = {
-  admin:'ستظهر هنا لوحة المسؤول: كل الحسابات والمالية والمحادثات والملفات.',
-  manager:'ستظهر هنا لوحة المسيّر: الجداول والتسجيل والاستخلاص والغياب.',
-  teacher:'ستظهر هنا لوحة الأستاذ: حسابه الشهري وتلاميذه ودروسه ومحادثاته.',
-  student:'ستظهر هنا لوحة التلميذ: حالة الخلاص والدروس والمراسلة.'
-};
-let TOKEN = null;
-const I18N = {
-  ar: { login:'تسجيل الدخول', email:'اسم الأستاذ أو اسم المسيّر أو رقم البصمة أو البريد', pass:'كلمة المرور', enter:'دخول',
-        logout:'خروج', changePass:'تغيير كلمة المرور', yourRole:'دورك:', hello:'مرحباً:',
-        tabs:{link:'ربط التلاميذ',structure:'هيكل المؤسسة',accounts:'الحسابات',import:'استيراد البيانات',finance:'المالية',msgs:'الرسائل والفروض',journal:'سجل العمليات'} },
-  fr: { login:'Connexion', email:'Nom du professeur, nom du gestionnaire, n° d’empreinte ou e-mail', pass:'Mot de passe', enter:'Entrer',
-        logout:'Déconnexion', changePass:'Changer le mot de passe', yourRole:'Votre rôle :', hello:'Bonjour :',
-        tabs:{link:'Inscriptions',structure:'Structure',accounts:'Comptes',import:'Importer',finance:'Finances',msgs:'Messages et devoirs',journal:'Journal'} }
-};
-let LANG = localStorage.getItem('tqLang') || 'ar';
-function applyLang(){
-  const t = I18N[LANG];
-  document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
-  document.body.classList.toggle('fr', LANG === 'fr');
-  document.getElementById('langAR').classList.toggle('on', LANG === 'ar');
-  document.getElementById('langFR').classList.toggle('on', LANG === 'fr');
-  const h2 = document.querySelector('#loginBox h2'); if (h2) h2.textContent = t.login;
-  const em = document.getElementById('email'); if (em) em.placeholder = t.email;
-  const pw = document.getElementById('pass'); if (pw) pw.placeholder = t.pass;
-  const bt = document.querySelector('#loginBox button.go'); if (bt) bt.textContent = t.enter;
-  const lo = document.getElementById('logout'); if (lo) lo.textContent = t.logout;
-  const pb = document.getElementById('pwBtn'); if (pb) pb.textContent = t.changePass;
-}
-function setLang(l){ localStorage.setItem('tqLang', l); location.reload(); }
+// ---------- الإعدادات: ضع رابط المشروع ومفتاح الواجهة (publishable key) ----------
+const SB_URL = 'https://YOUR-PROJECT.supabase.co';
+const SB_KEY = 'YOUR-PUBLISHABLE-KEY';
 
+const MONTH_NAMES = ['شتنبر','أكتوبر','نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت'];
+let TOKEN = sessionStorage.getItem('tq_token') || '';
+let STUDENTS = [], SUBJ = [], SM = new Map(), LEVEL = '', SEASON = null;
 
-function setMsg(t){ document.getElementById('msg').textContent = t; }
-function uidOf(tok){
-  const p = tok.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-  return JSON.parse(atob(p.padEnd(p.length + (4 - p.length % 4) % 4, '='))).sub;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function sb(method, path, body, prefer){
+  const h = { apikey: SB_KEY, Authorization: 'Bearer ' + (TOKEN || SB_KEY), 'Content-Type': 'application/json' };
+  if (prefer) h.Prefer = prefer;
+  const r = await fetch(SB_URL + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const t = await r.text(); if (!r.ok) throw new Error(t || r.status); return t ? JSON.parse(t) : null;
 }
-function loginEmail(v){
-  if (v.includes('@')) return v;
-  if (/^\d+$/.test(v)) return 's' + v + '@tactiques.local';
-  if (TEACHER_SLUG[v]) return TEACHER_SLUG[v] + '@tactiques.local';
-  return v.toLowerCase() + '@tactiques.local';
-}
+
+// ---------- الدخول ----------
 async function login(){
-  setMsg('');
-  const email = document.getElementById('email').value.trim();
-  const pass = document.getElementById('pass').value;
-  if (!email || !pass) { setMsg('أدخل البريد وكلمة المرور'); return; }
+  $('lmsg').textContent = '';
   try {
-    const res = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
-      method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' },
-      body: JSON.stringify({ email: loginEmail(email), password: pass })
-    });
-    const j = await res.json();
-    if (!res.ok || !j.access_token) throw new Error('البريد أو كلمة المرور غير صحيحة');
-    TOKEN = j.access_token;
-    const uid = uidOf(TOKEN);
-    const r = await fetch(SB_URL + '/rest/v1/profiles?select=role,teacher_id,student_id&user_id=eq.' + uid, {
-      headers:{ apikey:SB_KEY, Authorization:'Bearer ' + TOKEN }
-    });
-    const rows = await r.json();
-    if (!r.ok) throw new Error('تعذّر التحقق من الدور');
-    if (!rows.length) throw new Error('هذا الحساب غير مربوط بدور بعد، راجع الإدارة');
-    showHome(email, rows[0]);
-  } catch (e) {
-    TOKEN = null;
-    setMsg(e.message);
-  }
+    const r = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
+      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('email').value.trim(), password: $('pass').value }) });
+    const j = await r.json();
+    if (!r.ok || !j.access_token) throw new Error('بيانات الدخول غير صحيحة');
+    TOKEN = j.access_token; sessionStorage.setItem('tq_token', TOKEN);
+    await start();
+  } catch(e){ $('lmsg').textContent = e.message; }
 }
-function showHome(email, prof){
-  const role = prof.role;
-  document.getElementById('loginBox').style.display = 'none';
-  document.getElementById('homeBox').style.display = '';
-  document.getElementById('logout').style.display = '';
-  document.getElementById('pwBtn').style.display = '';
-  document.getElementById('hello').textContent = 'مرحباً: ' + email;
-  document.getElementById('roleName').textContent = ROLE_LABEL[role] || role;
-  document.getElementById('roleHint').textContent = ROLE_HINT[role] || '';
-  if ((role === 'student' || role === 'admin' || role === 'manager') && window.openGame) window.openGame({ url: SB_URL, key: SB_KEY, token: TOKEN, role: role });
-  if (role === 'student' && window.openStudent) window.openStudent({ url: SB_URL, key: SB_KEY, token: TOKEN, studentId: prof.student_id });
-  if (role === 'student' && window.openExchange) window.openExchange({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'student', studentId: prof.student_id });
-  if (role === 'teacher' && window.openTeacher) window.openTeacher({ url: SB_URL, key: SB_KEY, token: TOKEN, teacherId: prof.teacher_id });
-  if (role === 'teacher' && window.openExchange) window.openExchange({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'teacher', teacherId: prof.teacher_id });
-  if (role === 'manager') managerMenu({ url: SB_URL, key: SB_KEY, token: TOKEN });
-  if (role === 'admin') adminMenu({ url: SB_URL, key: SB_KEY, token: TOKEN, role: 'admin' });
+function logout(){ sessionStorage.removeItem('tq_token'); TOKEN = ''; location.reload(); }
+
+// ---------- الموسم: من شتنبر إلى غشت ----------
+function seasons(){
+  const out = []; const d = new Date();
+  const startY = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1;
+  for (let y = startY - 2; y <= startY + 1; y++) out.push(y);
+  return out;
+}
+function seasonMonths(y){
+  return [9,10,11,12,1,2,3,4,5,6,7,8].map(m => {
+    const yy = m >= 9 ? y : y + 1;
+    return yy + '-' + String(m).padStart(2,'0');
+  });
+}
+function fillSeasons(){
+  const cur = seasons();
+  $('season').innerHTML = cur.map(y => `<option value="${y}" ${y === cur[2] ? 'selected' : ''}>غشت ${y} — يوليوز ${y+1}</option>`).join('');
+  SEASON = +$('season').value;
+}
+function onSeason(v){ SEASON = +v; paintSel(); loadMonths().then(render); }
+
+// ---------- المستوى ----------
+const inLevel = (st, lv) => lv === 'TC' ? /^TC/i.test(st.level)
+  : lv === '1Bac' ? /^1Bac/i.test(st.level)
+  : /^2Bac|^2BIOF/i.test(st.level);
+function onLevel(v){ LEVEL = v; paintSel(); render(); }
+function paintSel(){ $('level').classList.toggle('picked', !!$('level').value); $('season').classList.add('picked'); }
+
+// ---------- تحميل ----------
+async function loadBase(){
+  STUDENTS = await sb('GET', '/rest/v1/students?select=id,name,level,track_id&order=name&limit=2000');
+  SUBJ     = await sb('GET', '/rest/v1/group_subjects?select=id,track_id,subject');
+}
+async function loadMonths(){
+  const ms = seasonMonths(SEASON);
+  const rows = await sb('GET', '/rest/v1/subject_months?select=student_id,group_subject_id,month,active&month=in.(' + ms.join(',') + ')&limit=50000');
+  SM = new Map(rows.map(r => [r.student_id + '|' + r.group_subject_id + '|' + r.month, r.active]));
 }
 
-let ADM_CFG = null, ADM_HEAD = '';
-const ADMIN_TABS = [
-  ['link','ربط التلاميذ','openLinks'],
-  ['structure','هيكل المؤسسة','openStructure'],
-  ['accounts','الحسابات','openAdminAccounts'],
-  ['import','استيراد البيانات','openImport'],
-  ['msgs','الرسائل والفروض','openMessages'],
-  ['journal','سجل العمليات','openJournal']
-];
-function adminMenu(cfg){ ADM_CFG = cfg; ADM_HEAD = document.getElementById('homeBox').innerHTML; adminGo('link'); }
-const MANAGER_TABS = ADMIN_TABS.filter(t => !['finance','accounts'].includes(t[0]));
-function managerMenu(cfg){ ADM_CFG = Object.assign({}, cfg, { role: 'manager' }); ADM_HEAD = document.getElementById('homeBox').innerHTML; managerGo('link'); }
-function managerGo(k){
-  const box = document.getElementById('homeBox');
-  box.innerHTML = ADM_HEAD + '<div class="atabs">' + MANAGER_TABS.map(([key,label]) =>
-    '<button class="' + (key===k?'on':'') + '" onclick="managerGo(\'' + key + '\')">' + label + '</button>').join('') + '</div>';
-  document.body.classList.add('admin');
-  const fn = MANAGER_TABS.find(t => t[0] === k)[2];
-  if (window[fn]) window[fn](ADM_CFG);
-}
-function adminGo(k){
-  const box = document.getElementById('homeBox');
-  box.innerHTML = ADM_HEAD + '<div class="atabs">' + ADMIN_TABS.map(([key,label]) =>
-    '<button class="' + (key===k?'on':'') + '" onclick="adminGo(\'' + key + '\')">' + label + '</button>').join('') + '</div>';
-  document.body.classList.add('admin');
-  const fn = ADMIN_TABS.find(t => t[0] === k)[2];
-  if (window[fn]) window[fn](ADM_CFG);
-}
-async function changeMyPassword(){
-  const a = prompt('كلمة المرور الجديدة (6 أحرف على الأقل):');
-  if (a === null) return;
-  if (a.length < 6) { alert('كلمة المرور 6 أحرف على الأقل'); return; }
-  const b = prompt('أعد كتابة كلمة المرور الجديدة:');
-  if (b !== a) { alert('كلمتا المرور غير متطابقتين'); return; }
-  try {
-    const r = await fetch(SB_URL + '/auth/v1/user', {
-      method: 'PUT',
-      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: a })
+// ---------- الجدول ----------
+function render(){
+  const ms = seasonMonths(SEASON);
+  document.querySelector('thead tr').innerHTML = '<th class="name">التلميذ</th><th>المادة</th>' +
+    ms.map((m,i) => `<th>${MONTH_NAMES[i]}</th>`).join('');
+  if (!LEVEL) { $('grid').innerHTML = '<tr><td colspan="14" class="note">اختر المستوى لعرض التلاميذ</td></tr>'; return; }
+  const rows = [];
+  STUDENTS.filter(s => inLevel(s, LEVEL) && s.track_id).forEach(s => {
+    const subs = SUBJ.filter(x => x.track_id === s.track_id);
+    subs.forEach(x => {
+      const used = ms.some(m => SM.has(s.id + '|' + x.id + '|' + m));
+      if (used) rows.push({ s, x });
     });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.msg || j.error_description || j.message || r.status);
-    alert('تم تغيير كلمة المرور بنجاح');
-  } catch (e) { alert('خطأ: ' + e.message); }
+  });
+  $('grid').innerHTML = rows.map(({s, x}) => `<tr>
+    <td class="name">${esc(s.name)}</td><td>${esc(x.subject)}</td>
+    ${ms.map(m => {
+      const on = SM.get(s.id + '|' + x.id + '|' + m) === true;
+      return `<td><button class="cell ${on ? 'ok' : 'no'}" onclick="flip(${s.id},${x.id},'${m}')">${on ? '✓' : '✗'}</button></td>`;
+    }).join('')}
+  </tr>`).join('') || '<tr><td colspan="14" class="note">لا توجد مواد مسجلة لهذا المستوى في هذا الموسم</td></tr>';
+  $('amsg').textContent = '';
 }
-function logout(){ TOKEN = null; location.reload(); }
-applyLang();
+
+async function flip(sid, gsid, m){
+  try {
+    const key = sid + '|' + gsid + '|' + m;
+    const next = !(SM.get(key) === true);
+    await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month',
+      [{ student_id: sid, group_subject_id: gsid, month: m, active: next }], 'resolution=merge-duplicates,return=minimal');
+    SM.set(key, next); render();
+  } catch(e){ $('amsg').textContent = 'خطأ: ' + e.message; }
+}
+
+// تحديد أو إلغاء كل الخانات الظاهرة في الموسم كله
+async function bulk(on){
+  if (!LEVEL) { $('amsg').textContent = 'اختر المستوى أولاً'; return; }
+  if (!confirm(on ? 'تحديد كل الخانات الظاهرة مؤدية؟' : 'إلغاء أداء كل الخانات الظاهرة؟')) return;
+  try {
+    const ms = seasonMonths(SEASON), body = [];
+    STUDENTS.filter(s => inLevel(s, LEVEL) && s.track_id).forEach(s => {
+      SUBJ.filter(x => x.track_id === s.track_id).forEach(x => {
+        if (!ms.some(m => SM.has(s.id + '|' + x.id + '|' + m))) return;
+        ms.forEach(m => body.push({ student_id: s.id, group_subject_id: x.id, month: m, active: on }));
+      });
+    });
+    for (let i = 0; i < body.length; i += 500)
+      await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month', body.slice(i, i + 500), 'resolution=merge-duplicates,return=minimal');
+    await loadMonths(); render();
+  } catch(e){ $('amsg').textContent = 'خطأ: ' + e.message; }
+}
+
+async function start(){
+  $('login').style.display = 'none'; $('app').style.display = '';
+  fillSeasons(); paintSel();
+  await loadBase(); await loadMonths(); render();
+}
+if (TOKEN) start();
 </script>
-<script src="manager.js"></script>
-<script src="teacher.js"></script>
-<script src="student.js"></script>
-<script src="import.js"></script>
-<script src="admin.js"></script>
-<script src="structure.js"></script>
-<script src="link.js"></script>
-<script src="game.js"></script>
-<script src="i18n.js"></script>
-<script src="exchange.js"></script>
-<script src="finance.js"></script>
-<script src="messages_admin.js"></script>
-<script src="journal.js"></script>
 </body>
 </html>
