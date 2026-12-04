@@ -44,6 +44,7 @@
   <div class="row" style="margin-bottom:10px">
     <button id="tabA" onclick="showTab('a')">الأداء</button>
     <button id="tabB" class="alt" onclick="showTab('b')">التسجيل</button>
+    <button id="tabC" class="alt" onclick="showTab('c')">الحسابات</button>
   </div>
   <div id="secA">
   <header>
@@ -95,6 +96,16 @@
       <div id="rSubjects"></div>
       <div id="rMsg" class="msg"></div>
     </div>
+  </div>
+  <div id="secC" style="display:none">
+    <div class="card">
+      <div class="row">
+        <select id="aRole" onchange="renderAccounts()"><option value="">كل الحسابات</option><option value="teacher">الأساتذة</option><option value="student">التلاميذ</option><option value="manager">المسير</option><option value="admin">المدير</option></select>
+        <input id="aSearch" type="search" placeholder="🔍 ابحث بالاسم أو البريد" oninput="renderAccounts()" style="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;box-sizing:border-box">
+      </div>
+      <div id="aMsg" class="msg"></div>
+    </div>
+    <div id="aBody"></div>
   </div>
 </div>
 
@@ -259,9 +270,44 @@ async function bulk(on){
 function showTab(t){
   $('secA').style.display = t === 'a' ? '' : 'none';
   $('secB').style.display = t === 'b' ? '' : 'none';
+  $('secC').style.display = t === 'c' ? '' : 'none';
   $('tabA').className = t === 'a' ? '' : 'alt';
   $('tabB').className = t === 'b' ? '' : 'alt';
+  $('tabC').className = t === 'c' ? '' : 'alt';
   if (t === 'b') { loadMonths(); }
+  if (t === 'c') { loadAccounts(); }
+}
+
+// ---------- الحسابات (للمدير والمسير) ----------
+let ACCOUNTS = [];
+const ROLE_AR = { teacher: 'أستاذ', student: 'تلميذ', manager: 'مسير', admin: 'مدير' };
+async function loadAccounts(){
+  $('aMsg').textContent = 'جاري التحميل...';
+  try { ACCOUNTS = await sb('POST', '/rest/v1/rpc/admin_list_accounts', {}); renderAccounts(); }
+  catch(e){ $('aMsg').textContent = 'تعذر تحميل الحسابات: ' + e.message; }
+}
+function renderAccounts(){
+  const role = $('aRole').value, q = $('aSearch').value.trim().toLowerCase();
+  const list = ACCOUNTS.filter(a => (!role || a.role === role) && (!q || (a.display_name + ' ' + a.email).toLowerCase().includes(q)));
+  $('aBody').innerHTML = list.map(a => `<div class="card">
+      <b>${esc(a.display_name || '—')}</b> <span class="note">${esc(ROLE_AR[a.role] || a.role)}</span>
+      <div class="note" dir="ltr">${esc(a.email)}</div>
+      <button class="alt" onclick="togglePw('${a.user_id}')">تغيير كلمة السر</button>
+      <div id="pw_${a.user_id}" style="display:none;margin-top:8px">
+        <input id="pwn_${a.user_id}" type="password" placeholder="كلمة السر الجديدة (8 أحرف على الأقل)" autocomplete="new-password">
+        <button onclick="savePw('${a.user_id}')" style="margin-top:6px">حفظ كلمة السر</button>
+      </div>
+    </div>`).join('') || '<div class="card">لا توجد حسابات مطابقة</div>';
+  $('aMsg').textContent = list.length + ' حساب';
+}
+function togglePw(uid){ const b = $('pw_' + uid); b.style.display = b.style.display === 'none' ? 'block' : 'none'; }
+async function savePw(uid){
+  const pw = $('pwn_' + uid).value;
+  try {
+    await sb('POST', '/rest/v1/rpc/admin_set_password', { target: uid, new_password: pw }, 'return=minimal');
+    $('pwn_' + uid).value = '';
+    $('aMsg').textContent = 'تم تغيير كلمة السر';
+  } catch(e){ $('aMsg').textContent = 'خطأ: ' + e.message; }
 }
 function rPaint(){ $('rLevel').classList.toggle('picked', !!$('rLevel').value); $('rMonth').classList.add('picked'); }
 function fillRMonths(){
