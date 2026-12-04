@@ -73,7 +73,7 @@
 const SB_URL = 'https://wozyrgkowqlhxituptaq.supabase.co';
 const SB_KEY = 'sb_publishable_h556R_PfrjPvL4RQcqlDhw_yRAjxIuX';
 
-const MONTH_NAMES = ['شتنبر','أكتوبر','نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت'];
+const MONTH_NAMES = ['أكتوبر','نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو'];
 let TOKEN = sessionStorage.getItem('tq_token') || '';
 let STUDENTS = [], SUBJ = [], SM = new Map(), LEVEL = '', SEASON = null;
 
@@ -105,19 +105,19 @@ function logout(){ sessionStorage.removeItem('tq_token'); TOKEN = ''; location.r
 // ---------- الموسم: من شتنبر إلى غشت ----------
 function seasons(){
   const out = []; const d = new Date();
-  const startY = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1;
-  for (let y = startY - 2; y <= startY + 1; y++) out.push(y);
-  return out;
+  const startY = d.getMonth() >= 9 ? d.getFullYear() : d.getFullYear() - 1;
+  for (let y = startY - 1; y <= startY + 1; y++) out.push(y);
+  return { list: out, current: startY };
 }
 function seasonMonths(y){
-  return [9,10,11,12,1,2,3,4,5,6,7,8].map(m => {
+  return [10,11,12,1,2,3,4,5,6].map(m => {
     const yy = m >= 9 ? y : y + 1;
     return yy + '-' + String(m).padStart(2,'0');
   });
 }
 function fillSeasons(){
-  const cur = seasons();
-  $('season').innerHTML = cur.map(y => `<option value="${y}" ${y === cur[2] ? 'selected' : ''}>غشت ${y} — يوليوز ${y+1}</option>`).join('');
+  const sz = seasons();
+  $('season').innerHTML = sz.list.map(y => `<option value="${y}" ${y === sz.current ? 'selected' : ''}>أكتوبر ${y} — يونيو ${y+1}</option>`).join('');
   SEASON = +$('season').value;
 }
 function onSeason(v){ SEASON = +v; paintSel(); loadMonths().then(render); }
