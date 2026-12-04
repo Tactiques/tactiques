@@ -295,22 +295,32 @@ async function rMonthChanged(v){ RMONTH = v; if (RS && RT) await rLoadSubjects()
 async function rLoadSubjects(){
   await loadMonths();
   const subs = SUBJ.filter(x => x.track_id === RT);
-  const on = new Set(subs.filter(x => SM.get(RS.id + '|' + x.id + '|' + RMONTH) === true).map(x => x.id));
+  const on = new Set(subs.filter(x => SM.has(RS.id + '|' + x.id + '|' + RMONTH)).map(x => x.id));
   $('rSubjects').innerHTML = `<h3>مواد ${esc(RS.name)}</h3>
     <div class="row"><button onclick="rAll()">كل المواد</button><button onclick="rConfirm()">تأكيد التسجيل</button></div>
     <table>${subs.map(x => `<tr>
       <td><button class="cell ${on.has(x.id) ? 'ok' : 'no'}" onclick="rToggle(${x.id})">${on.has(x.id) ? '✓' : '✗'}</button></td>
       <td>${esc(x.subject)}</td></tr>`).join('') || '<tr><td class="note">لا توجد مواد لهذا المسار</td></tr>'}</table>`;
 }
-async function rWrite(gsIds, active){
-  const body = gsIds.map(gs => ({ student_id: RS.id, group_subject_id: gs, month: RMONTH, active }));
-  await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month', body, 'resolution=merge-duplicates,return=minimal');
-  gsIds.forEach(gs => SM.set(RS.id + '|' + gs + '|' + RMONTH, active));
+async function rWrite(gsIds, registered){
+  // التسجيل = وجود سطر للشهر؛ الحالة الافتراضية غير مؤدّاة (أحمر) ولا تُغيَّر إن كانت مؤدّاة
+  if (registered) {
+    const fresh = gsIds.filter(gs => !SM.has(RS.id + '|' + gs + '|' + RMONTH));
+    if (!fresh.length) return;
+    const body = fresh.map(gs => ({ student_id: RS.id, group_subject_id: gs, month: RMONTH, active: false }));
+    await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month', body, 'resolution=ignore-duplicates,return=minimal');
+    fresh.forEach(gs => SM.set(RS.id + '|' + gs + '|' + RMONTH, false));
+  } else {
+    const ids = gsIds.filter(gs => SM.has(RS.id + '|' + gs + '|' + RMONTH));
+    if (!ids.length) return;
+    await sb('DELETE', '/rest/v1/subject_months?student_id=eq.' + RS.id + '&month=eq.' + RMONTH + '&group_subject_id=in.(' + ids.join(',') + ')', undefined, 'return=minimal');
+    ids.forEach(gs => SM.delete(RS.id + '|' + gs + '|' + RMONTH));
+  }
 }
 async function rToggle(gs){
   try {
     const key = RS.id + '|' + gs + '|' + RMONTH;
-    await rWrite([gs], !(SM.get(key) === true));
+    await rWrite([gs], !SM.has(key));
     await rLoadSubjects(); $('rMsg').textContent = 'تم الحفظ';
   } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
 }
@@ -318,7 +328,7 @@ async function rAll(){
   try {
     const ids = SUBJ.filter(x => x.track_id === RT).map(x => x.id);
     await rWrite(ids, true);
-    await rLoadSubjects(); $('rMsg').textContent = 'تم تفعيل كل المواد';
+    await rLoadSubjects(); $('rMsg').textContent = 'تم تسجيل كل المواد (غير مؤدّاة)';
   } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
 }
 
