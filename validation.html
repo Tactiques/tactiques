@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tactiques - تأكيد الاشتراكات</title>
+<style>
+  :root{--ok:#2e7d32;--okbg:#e8f5e9;--okline:#a5d6a7;--no:#c62828;--nobg:#ffebee;--noline:#ef9a9a;--dark:#2b1a14;--line:#dfe6ec;--head:#eef4f8;--brand:#c8461a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7fa;color:var(--dark);padding:12px}
+  h1{font-size:20px;margin:6px 0 10px;color:var(--brand)}
+  .hint{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.8;margin-bottom:12px}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .bar select,.bar input{padding:10px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff}
+  .wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:72vh}
+  table{border-collapse:separate;border-spacing:0;min-width:100%}
+  th,td{border-bottom:1px solid var(--line);text-align:center;padding:6px;white-space:nowrap}
+  th{position:sticky;top:0;background:var(--head);color:#37474f;font-size:15px;z-index:2}
+  td.name{position:sticky;right:0;background:var(--head);font-weight:bold;font-size:16px;z-index:1;min-width:110px;padding:8px 10px}
+  th.name{right:0;z-index:3}
+  .cell{width:56px;height:52px;border-radius:12px;border:2px solid;font-size:22px;font-weight:bold;cursor:pointer;background:none;font-family:inherit}
+  .cell.ok{background:var(--okbg);border-color:var(--okline);color:var(--ok)}
+  .cell.no{background:var(--nobg);border-color:var(--noline);color:var(--no)}
+  .cell.lock{background:var(--okbg);border-color:var(--okline);color:var(--ok);cursor:not-allowed;opacity:.9}
+  .all{padding:10px 16px;border:none;border-radius:10px;background:var(--brand);color:#fff;font-size:16px;cursor:pointer}
+  .all.undo{background:#607d8b}
+  .legend{font-size:14px;color:#546e7a;margin-top:8px}
+  .sum{margin-top:10px;font-size:15px;color:#37474f}
+</style>
+</head>
+<body>
+<h1>تأكيد الاشتراكات</h1>
+
+<div class="hint">
+  اضغط على أي خانة لتبديلها: <b style="color:var(--ok)">✓ مؤدية</b>، <b style="color:var(--no)">✗ غير مؤدية</b>.
+  زر <b>"الكل"</b> يحدد الشقة مؤدية في الأشهر الاثني عشر كلها، واضغطه مرة ثانية خلال ثانيتين لإلغائه.
+  الخانة المقفلة (🔒) مؤدية ولا تتغير.
+</div>
+
+<div class="bar">
+  <select id="group" onchange="render()"></select>
+  <input id="q" placeholder="بحث عن تلميذ" oninput="render()">
+  <button class="all" id="allBtn" onclick="toggleAll()">الكل</button>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead><tr><th class="name">التلميذ</th><th id="months"></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<div class="legend">✓ مؤدية &nbsp; ✗ غير مؤدية &nbsp; 🔒 مقفلة</div>
+<div class="sum" id="sum"></div>
+
+<script>
+// ---------- بيانات تجريبية: استبدلها بالقراءة من قاعدة البيانات ----------
+const MONTHS = ['شتنبر','أكتوبر','نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت'];
+// locked: الأشهر المقفلة لكل تلميذ (مؤدية نهائياً)
+const DATA = [
+  { id:'B1', name:'B1', group:'2Bac SM', paid:[false,false,false,false,false,false,false,false,false,false,false,false], locked:[] },
+  { id:'B2', name:'B2', group:'2Bac SM', paid:[false,false,false,false,false,false,false,false,false,false,false,false], locked:[] },
+  { id:'B3', name:'B3', group:'2Bac SM', paid:[true,true,true,true,true,true,false,false,false,false,false,false], locked:[0,1,2,3,4,5] },
+  { id:'B4', name:'B4', group:'2Bac SM', paid:[false,false,false,false,false,false,false,false,false,false,false,false], locked:[] }
+];
+let state = DATA;
+let lastAll = 0;
+
+function groups(){
+  const g = [...new Set(state.map(s => s.group))];
+  document.getElementById('group').innerHTML = g.map(x => `<option>${x}</option>`).join('');
+  return g;
+}
+function render(){
+  const g = document.getElementById('group').value || state[0].group;
+  const q = document.getElementById('q').value.trim();
+  const list = state.filter(s => s.group === g && (!q || s.name.includes(q)));
+  document.querySelector('thead tr').innerHTML =
+    '<th class="name">التلميذ</th>' + MONTHS.map(m => `<th>${m}</th>`).join('');
+  document.getElementById('rows').innerHTML = list.map(s => `
+    <tr>
+      <td class="name">${s.name}</td>
+      ${MONTHS.map((_, i) => {
+        if (s.locked.includes(i)) return `<td><button class="cell lock" title="مقفلة">🔒✓</button></td>`;
+        const ok = s.paid[i];
+        return `<td><button class="cell ${ok ? 'ok' : 'no'}" onclick="flip('${s.id}',${i})">${ok ? '✓' : '✗'}</button></td>`;
+      }).join('')}
+    </tr>`).join('');
+  const paidCount = list.reduce((n, s) => n + s.paid.filter(Boolean).length, 0);
+  document.getElementById('sum').textContent = `عدد التلاميذ: ${list.length} — الخانات المؤدية: ${paidCount}`;
+}
+function flip(id, i){
+  const s = state.find(x => x.id === id);
+  s.paid[i] = !s.paid[i];
+  saveCell(id, i, s.paid[i]);
+  render();
+}
+function toggleAll(){
+  const g = document.getElementById('group').value;
+  const list = state.filter(s => s.group === g);
+  const now = Date.now();
+  const undo = now - lastAll < 2000;
+  list.forEach(s => {
+    s.paid = s.paid.map((p, i) => s.locked.includes(i) ? p : !undo);
+  });
+  lastAll = undo ? 0 : now;
+  document.getElementById('allBtn').textContent = lastAll ? 'إلغاء' : 'الكل';
+  document.getElementById('allBtn').className = 'all' + (lastAll ? ' undo' : '');
+  render();
+}
+// ---------- الحفظ: غير مربوط بقاعدة البيانات بعد ----------
+function saveCell(studentId, monthIndex, paid){
+  // TODO: اربطها بجدول الأداءات (student_subject / payments) في Supabase
+}
+groups();
+render();
+</script>
+</body>
+</html>
