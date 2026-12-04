@@ -500,7 +500,7 @@ async function loadTeacher(){
       .sort((a,b) => a.name.localeCompare(b.name,'ar'));
     const mine = lessons.filter(l => l.group_subject_id === g.id);
     return `<div class="card">
-      <h2>${esc(tr ? tr.name : '')} — ${esc(g.subject)} <span class="note">(${list.length} تلميذ)</span></h2>
+      <h2>${esc(tr ? (tr.level === tr.name ? tr.name : tr.level + ' ' + tr.name) : '')} — ${esc(g.subject)} <span class="note">(${list.length} تلميذ)</span></h2>
       <div class="note">${list.length ? list.map(s => `${esc(s.name)} ${s.paid ? '✓' : '✗'}`).join(' · ') : 'لا يوجد تلاميذ مسجلون في هذا الشهر'}</div>
       <div style="margin-top:10px">
         <input id="tt_${g.id}" placeholder="عنوان الدرس">
