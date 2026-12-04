@@ -98,6 +98,21 @@
   </div>
 </div>
 
+<div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
+  <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
+  <div class="card">
+    <select id="tMonth" onchange="TMONTH=this.value;loadTeacher()"></select>
+    <div id="tMsg" class="msg"></div>
+  </div>
+  <div id="tGroups"></div>
+</div>
+
+<div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
+  <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
+  <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
+  <div id="sList"></div>
+</div>
+
 <script>
 // ---------- الإعدادات: ضع رابط المشروع ومفتاح الواجهة (publishable key) ----------
 const SB_URL = 'https://wozyrgkowqlhxituptaq.supabase.co';
@@ -388,9 +403,106 @@ async function rAll(){
 }
 
 async function start(){
-  $('login').style.display = 'none'; $('app').style.display = '';
+  $('login').style.display = 'none';
+  const me = await whoAmI();
+  if (me.role === 'teacher') return startTeacher(me);
+  if (me.role === 'student') return startStudent(me);
+  $('app').style.display = '';
   fillSeasons(); paintSel(); fillRMonths();
   await loadBase(); await loadMonths(); render();
+}
+async function whoAmI(){
+  const b = TOKEN.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+  const payload = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+  const rows = await sb('GET', '/rest/v1/profiles?select=role,teacher_id,student_id&user_id=eq.' + payload.sub);
+  return rows[0] || {};
+}
+
+// ---------- الدروس: أدوات مشتركة ----------
+const currentMonthKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+function monthLabel(m){ const i = [11,12,1,2,3,4,5,6].indexOf(+m.slice(5)); return (i >= 0 ? MONTH_NAMES[i] : m) + ' ' + m.slice(0,4); }
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? esc(u) : '';
+let ME = null, TMONTH = '';
+
+// ---------- الأستاذ ----------
+async function startTeacher(me){
+  ME = me;
+  $('login').style.display = 'none'; $('app').style.display = 'none'; $('studentApp').style.display = 'none';
+  $('teacherApp').style.display = '';
+  const ms = seasonMonths(seasons().current);
+  if (!ms.includes(TMONTH)) TMONTH = ms.includes(currentMonthKey()) ? currentMonthKey() : ms[0];
+  $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabel(m)}</option>`).join('');
+  $('tMonth').value = TMONTH;
+  await loadTeacher();
+}
+async function loadTeacher(){
+  $('tMsg').textContent = ''; $('tGroups').innerHTML = '';
+  const gs = await sb('GET', '/rest/v1/group_subjects?select=id,subject,track_id&teacher_id=eq.' + ME.teacher_id);
+  if (!gs.length) { $('tMsg').textContent = 'لا توجد مواد مرتبطة بحسابك'; return; }
+  const ids = gs.map(g => g.id);
+  const tracks = await sb('GET', '/rest/v1/tracks?select=id,name,level');
+  const sms = await sb('GET', `/rest/v1/subject_months?select=student_id,group_subject_id,active&month=eq.${TMONTH}&group_subject_id=in.(${ids.join(',')})&limit=50000`);
+  const sids = [...new Set(sms.map(r => r.student_id))];
+  const names = {};
+  if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
+  const lessons = await sb('GET', `/rest/v1/lessons?select=id,title,lesson_date,group_subject_id&teacher_id=eq.${esc(ME.teacher_id)}&month=eq.${TMONTH}&order=lesson_date.desc`);
+  gs.sort((a,b) => a.subject.localeCompare(b.subject));
+  $('tGroups').innerHTML = gs.map(g => {
+    const tr = tracks.find(t => t.id === g.track_id);
+    const list = sms.filter(r => r.group_subject_id === g.id)
+      .map(r => ({ name: names[r.student_id] || '?', paid: r.active === true }))
+      .sort((a,b) => a.name.localeCompare(b.name,'ar'));
+    const mine = lessons.filter(l => l.group_subject_id === g.id);
+    return `<div class="card">
+      <h2>${esc(tr ? tr.name : '')} — ${esc(g.subject)} <span class="note">(${list.length} تلميذ)</span></h2>
+      <div class="note">${list.length ? list.map(s => `${esc(s.name)} ${s.paid ? '✓' : '✗'}`).join(' · ') : 'لا يوجد تلاميذ مسجلون في هذا الشهر'}</div>
+      <div style="margin-top:10px">
+        <input id="tt_${g.id}" placeholder="عنوان الدرس">
+        <input id="tv_${g.id}" placeholder="رابط الفيديو (https://...)" style="margin-top:6px">
+        <input id="tp_${g.id}" placeholder="رابط PDF (اختياري)" style="margin-top:6px">
+        <textarea id="tb_${g.id}" rows="3" placeholder="نص الدرس أو التمارين" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
+        <input id="td_${g.id}" type="date" style="margin-top:6px">
+        <button onclick="tSave(${g.id})" style="margin-top:6px">إرسال الدرس للتلاميذ</button>
+      </div>
+      <div class="note" style="margin-top:8px">${mine.length ? 'دروس هذا الشهر: ' + mine.map(l => esc(l.title)).join(' · ') : ''}</div>
+    </div>`;
+  }).join('');
+}
+async function tSave(gsid){
+  const v = id => $(id + gsid).value.trim();
+  const title = v('tt_'), video = v('tv_'), pdf = v('tp_');
+  if (!title) { $('tMsg').textContent = 'اكتب عنوان الدرس'; return; }
+  if (video && !/^https?:\/\//i.test(video)) { $('tMsg').textContent = 'رابط الفيديو يجب أن يبدأ بـ https://'; return; }
+  if (pdf && !/^https?:\/\//i.test(pdf)) { $('tMsg').textContent = 'رابط PDF يجب أن يبدأ بـ https://'; return; }
+  try {
+    await sb('POST', '/rest/v1/lessons', {
+      teacher_id: ME.teacher_id, group_subject_id: gsid, month: TMONTH, title,
+      body: v('tb_') || null, video_url: video || null, pdf_url: pdf || null, lesson_date: v('td_') || null
+    }, 'return=minimal');
+    $('tMsg').textContent = 'تم إرسال الدرس للتلاميذ';
+    await loadTeacher();
+  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+}
+
+// ---------- التلميذ ----------
+async function startStudent(me){
+  ME = me;
+  $('login').style.display = 'none'; $('app').style.display = 'none'; $('teacherApp').style.display = 'none';
+  $('studentApp').style.display = '';
+  const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
+  if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; return; }
+  const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
+  if (!rows.length) { $('sList').innerHTML = '<div class="card">لا توجد دروس بعد</div>'; return; }
+  const byMonth = {};
+  rows.forEach(r => (byMonth[r.month] = byMonth[r.month] || []).push(r));
+  $('sList').innerHTML = Object.keys(byMonth).sort().reverse().map(m => `
+    <h2>${esc(monthLabel(m))}</h2>
+    ${byMonth[m].map(l => `<div class="card">
+      <b>${esc(l.title)}</b> <span class="note">${esc(l.group_subjects ? l.group_subjects.subject : '')}${l.lesson_date ? ' · ' + esc(l.lesson_date) : ''}</span>
+      ${l.body ? `<p style="white-space:pre-wrap">${esc(l.body)}</p>` : ''}
+      ${safeUrl(l.video_url) ? `<p><a href="${safeUrl(l.video_url)}" target="_blank" rel="noopener">▶ فتح الفيديو</a></p>` : ''}
+      ${safeUrl(l.pdf_url) ? `<p><a href="${safeUrl(l.pdf_url)}" target="_blank" rel="noopener">📄 فتح الملف PDF</a></p>` : ''}
+    </div>`).join('')}`).join('');
 }
 if (TOKEN) start();
 </script>
