@@ -78,7 +78,7 @@
       <div class="row">
         <select id="rLevel" onchange="rLevelChanged(this.value)"><option value="">اختر المستوى</option>
           <option value="TC">TC</option><option value="1Bac">1Bac</option><option value="2Bac">2Bac</option></select>
-        <input id="rSearch" type="search" placeholder="🔍 ابحث عن التلميذ بالاسم" oninput="rFilterStudents(this.value)" style="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;box-sizing:border-box">
+        <input id="rSearch" type="search" placeholder="🔍 ابحث عن التلميذ بالاسم" oninput="rFilterStudents(this.value)" onfocus="rEnsureStudents()" style="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;box-sizing:border-box">
         <select id="rStudent" onchange="rStudentChanged(this.value)"><option value="">اختر التلميذ</option></select>
         <select id="rMonth" class="picked" onchange="rMonthChanged(this.value)"></select>
       </div>
@@ -232,17 +232,25 @@ function fillRMonths(){
 function levelOf(st){ return ['TC','1Bac','2Bac'].find(lv => inLevel(st, lv)) || ''; }
 function rFilterStudents(q){
   const v = $('rLevel').value;
-  const term = (q || '').trim();
+  const term = (q || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const list = STUDENTS
-    .filter(s => (v ? inLevel(s, v) : true) && (!term || s.name.includes(term)))
+    .filter(s => (v ? inLevel(s, v) : true) && (!term || String(s.name).toLowerCase().includes(term)))
     .sort((a,b) => a.name.localeCompare(b.name,'ar'));
   const keep = RS && list.some(s => s.id === RS.id) ? String(RS.id) : '';
   $('rStudent').innerHTML = '<option value="">اختر التلميذ</option>' + list.map(s => `<option value="${s.id}">${esc(s.name)}${v ? '' : ' — ' + levelOf(s)}${s.track_id ? '' : ' (بلا مسار)'}</option>`).join('');
   $('rStudent').value = keep;
   $('rStudent').classList.toggle('picked', !!keep);
+  if (!STUDENTS.length) $('rMsg').textContent = 'قائمة التلاميذ فارغة، أعد تحميل الصفحة.';
+  else if (!list.length) $('rMsg').textContent = 'لا يوجد تلميذ مطابق للبحث.';
+  else if ($('rMsg').textContent.startsWith('لا يوجد') || $('rMsg').textContent.startsWith('قائمة')) $('rMsg').textContent = '';
 }
-function rLevelChanged(v){
+async function rEnsureStudents(){
+  if (STUDENTS.length) return;
+  try { await loadBase(); } catch(e) { $('rMsg').textContent = 'تعذر تحميل التلاميذ: ' + e.message; }
+}
+async function rLevelChanged(v){
   RS = null; RT = null; rPaint();
+  await rEnsureStudents();
   rFilterStudents($('rSearch').value);
   $('rTrackBox').innerHTML = ''; $('rSubjects').innerHTML = ''; $('rMsg').textContent = '';
 }
