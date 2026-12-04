@@ -41,6 +41,11 @@
 </div>
 
 <div id="app" style="display:none">
+  <div class="row" style="margin-bottom:10px">
+    <button id="tabA" onclick="showTab('a')">الأداء</button>
+    <button id="tabB" class="alt" onclick="showTab('b')">التسجيل</button>
+  </div>
+  <div id="secA">
   <header>
     <h1>أداء الاشتراكات</h1>
     <button class="alt" onclick="logout()">خروج</button>
@@ -68,6 +73,21 @@
   </div>
 </div>
 
+  <div id="secB" style="display:none">
+    <div class="card">
+      <div class="row">
+        <select id="rLevel" onchange="rLevelChanged(this.value)"><option value="">اختر المستوى</option>
+          <option value="TC">TC</option><option value="1Bac">1Bac</option><option value="2Bac">2Bac</option></select>
+        <select id="rStudent" onchange="rStudentChanged(this.value)" disabled><option value="">اختر التلميذ</option></select>
+        <select id="rMonth" class="picked" onchange="rMonthChanged(this.value)"></select>
+      </div>
+      <div id="rTrackBox"></div>
+      <div id="rSubjects"></div>
+      <div id="rMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ---------- الإعدادات: ضع رابط المشروع ومفتاح الواجهة (publishable key) ----------
 const SB_URL = 'https://wozyrgkowqlhxituptaq.supabase.co';
@@ -75,7 +95,8 @@ const SB_KEY = 'sb_publishable_h556R_PfrjPvL4RQcqlDhw_yRAjxIuX';
 
 const MONTH_NAMES = ['أكتوبر','نونبر','دجنبر','يناير','فبراير','مارس','أبريل','ماي','يونيو'];
 let TOKEN = sessionStorage.getItem('tq_token') || '';
-let STUDENTS = [], SUBJ = [], SM = new Map(), LEVEL = '', SEASON = null;
+let STUDENTS = [], SUBJ = [], TRACKS = [], SM = new Map(), LEVEL = '', SEASON = null;
+let RS = null, RT = null, RMONTH = '';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -120,7 +141,7 @@ function fillSeasons(){
   $('season').innerHTML = sz.list.map(y => `<option value="${y}" ${y === sz.current ? 'selected' : ''}>أكتوبر ${y} — يونيو ${y+1}</option>`).join('');
   SEASON = +$('season').value;
 }
-function onSeason(v){ SEASON = +v; paintSel(); loadMonths().then(render); }
+function onSeason(v){ SEASON = +v; RMONTH = ''; fillRMonths(); paintSel(); loadMonths().then(render); }
 
 // ---------- المستوى ----------
 const inLevel = (st, lv) => lv === 'TC' ? /^TC/i.test(st.level)
@@ -133,6 +154,7 @@ function paintSel(){ $('level').classList.toggle('picked', !!$('level').value); 
 async function loadBase(){
   STUDENTS = await sb('GET', '/rest/v1/students?select=id,name,level,track_id&order=name&limit=2000');
   SUBJ     = await sb('GET', '/rest/v1/group_subjects?select=id,track_id,subject');
+  TRACKS   = await sb('GET', '/rest/v1/tracks?select=id,level,name,code&order=level,name');
 }
 async function loadMonths(){
   const ms = seasonMonths(SEASON);
@@ -192,9 +214,90 @@ async function bulk(on){
   } catch(e){ $('amsg').textContent = 'خطأ: ' + e.message; }
 }
 
+// ---------- التسجيل ----------
+function showTab(t){
+  $('secA').style.display = t === 'a' ? '' : 'none';
+  $('secB').style.display = t === 'b' ? '' : 'none';
+  $('tabA').className = t === 'a' ? '' : 'alt';
+  $('tabB').className = t === 'b' ? '' : 'alt';
+  if (t === 'b') { loadMonths(); }
+}
+function rPaint(){ $('rLevel').classList.toggle('picked', !!$('rLevel').value); $('rMonth').classList.add('picked'); }
+function fillRMonths(){
+  const ms = seasonMonths(SEASON);
+  if (!RMONTH || !ms.includes(RMONTH)) RMONTH = ms[0];
+  $('rMonth').innerHTML = ms.map((m,i) => `<option value="${m}" ${m === RMONTH ? 'selected' : ''}>${MONTH_NAMES[i]} ${m.slice(0,4)}</option>`).join('');
+}
+function rLevelChanged(v){
+  RS = null; RT = null; rPaint();
+  const list = STUDENTS.filter(s => v && inLevel(s, v)).sort((a,b) => a.name.localeCompare(b.name,'ar'));
+  $('rStudent').innerHTML = '<option value="">اختر التلميذ</option>' + list.map(s => `<option value="${s.id}">${esc(s.name)}${s.track_id ? '' : ' (بلا مسار)'}</option>`).join('');
+  $('rStudent').disabled = !v; $('rStudent').value = '';
+  $('rStudent').classList.remove('picked');
+  $('rTrackBox').innerHTML = ''; $('rSubjects').innerHTML = ''; $('rMsg').textContent = '';
+}
+async function rStudentChanged(v){
+  $('rStudent').classList.toggle('picked', !!v);
+  RS = STUDENTS.find(s => s.id === +v) || null;
+  $('rTrackBox').innerHTML = ''; $('rSubjects').innerHTML = ''; $('rMsg').textContent = '';
+  if (!RS) return;
+  if (!RS.track_id) {
+    // تحديد المسار مرة واحدة فقط
+    const lv = $('rLevel').value;
+    const opts = TRACKS.filter(t => t.level === lv);
+    $('rTrackBox').innerHTML = `<div class="row" style="margin-top:8px">
+      <select id="rTrackSel" class="picked" onchange="this.classList.toggle('picked', !!this.value)"><option value="">اختر مسار التلميذ (مرة واحدة)</option>
+        ${opts.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>
+      <button onclick="rSaveTrack()">حفظ المسار</button></div>`;
+    return;
+  }
+  RT = RS.track_id;
+  await rLoadSubjects();
+}
+async function rSaveTrack(){
+  const id = +$('rTrackSel').value;
+  if (!id) { $('rMsg').textContent = 'اختر المسار'; return; }
+  try {
+    await sb('PATCH', '/rest/v1/students?id=eq.' + RS.id, { track_id: id }, 'return=minimal');
+    RS.track_id = id; RT = id;
+    $('rMsg').textContent = 'تم حفظ المسار';
+    await rLoadSubjects();
+  } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
+}
+async function rMonthChanged(v){ RMONTH = v; if (RS && RT) await rLoadSubjects(); }
+async function rLoadSubjects(){
+  await loadMonths();
+  const subs = SUBJ.filter(x => x.track_id === RT);
+  const on = new Set(subs.filter(x => SM.get(RS.id + '|' + x.id + '|' + RMONTH) === true).map(x => x.id));
+  $('rSubjects').innerHTML = `<h3>مواد ${esc(RS.name)}</h3>
+    <div class="row"><button onclick="rAll()">كل المواد</button></div>
+    <table>${subs.map(x => `<tr>
+      <td><button class="cell ${on.has(x.id) ? 'ok' : 'no'}" onclick="rToggle(${x.id})">${on.has(x.id) ? '✓' : '✗'}</button></td>
+      <td>${esc(x.subject)}</td></tr>`).join('') || '<tr><td class="note">لا توجد مواد لهذا المسار</td></tr>'}</table>`;
+}
+async function rWrite(gsIds, active){
+  const body = gsIds.map(gs => ({ student_id: RS.id, group_subject_id: gs, month: RMONTH, active }));
+  await sb('POST', '/rest/v1/subject_months?on_conflict=student_id,group_subject_id,month', body, 'resolution=merge-duplicates,return=minimal');
+  gsIds.forEach(gs => SM.set(RS.id + '|' + gs + '|' + RMONTH, active));
+}
+async function rToggle(gs){
+  try {
+    const key = RS.id + '|' + gs + '|' + RMONTH;
+    await rWrite([gs], !(SM.get(key) === true));
+    await rLoadSubjects(); $('rMsg').textContent = 'تم الحفظ';
+  } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
+}
+async function rAll(){
+  try {
+    const ids = SUBJ.filter(x => x.track_id === RT).map(x => x.id);
+    await rWrite(ids, true);
+    await rLoadSubjects(); $('rMsg').textContent = 'تم تفعيل كل المواد';
+  } catch(e){ $('rMsg').textContent = 'خطأ: ' + e.message; }
+}
+
 async function start(){
   $('login').style.display = 'none'; $('app').style.display = '';
-  fillSeasons(); paintSel();
+  fillSeasons(); paintSel(); fillRMonths();
   await loadBase(); await loadMonths(); render();
 }
 if (TOKEN) start();
