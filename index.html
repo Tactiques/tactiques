@@ -195,6 +195,16 @@
   #login button{background:#1f8a4c !important;color:#fff !important}
   /* تعبئة المتصفح التلقائية لا تغيّر لون حقول الدخول */
   #login input:-webkit-autofill,#login input:-webkit-autofill:hover,#login input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #161616 inset !important;-webkit-text-fill-color:#fff !important;caret-color:#fff}
+  /* توحيد الألوان والخط في جميع الحسابات: أخضر واحد */
+  :root{--tq-green:#1f8a4c}
+  #login,#app,#teacherApp,#studentApp{font-family:'Cairo',Tahoma,Arial,sans-serif !important}
+  #login,#app,#teacherApp,#studentApp h1,#login,#app,#teacherApp,#studentApp h2,#login,#app,#teacherApp,#studentApp h3,#login,#app,#teacherApp,#studentApp .card b,#login,#app,#teacherApp,#studentApp .lockup .wm2,#login b,#login h2{color:var(--tq-green) !important;text-shadow:none !important;font-family:'Cairo',Tahoma,Arial,sans-serif !important}
+  #login,#app,#teacherApp,#studentApp button,#login,#app,#teacherApp,#studentApp button.neutral,#login,#app,#teacherApp,#studentApp button.alt,#login,#app,#teacherApp,#studentApp header button{background:var(--tq-green) !important;color:#fff !important;border:none !important;box-shadow:none !important}
+  #login,#app,#teacherApp,#studentApp header,#login,#app,#teacherApp,#studentApp .bnav{background:#000 !important;border-color:var(--tq-green) !important;box-shadow:none !important}
+  #login,#app,#teacherApp,#studentApp header{border-bottom:1px solid var(--tq-green) !important}
+  #login,#app,#teacherApp,#studentApp .bnav{border-top:1px solid var(--tq-green) !important}
+  #login,#app,#teacherApp,#studentApp input:focus,#login,#app,#teacherApp,#studentApp select:focus,#login,#app,#teacherApp,#studentApp textarea:focus{border-color:var(--tq-green) !important;box-shadow:0 0 0 3px rgba(31,138,76,.3) !important}
+  #login,#app,#teacherApp,#studentApp .card{border-color:#262626 !important}
 </style>
 </head>
 <body>
