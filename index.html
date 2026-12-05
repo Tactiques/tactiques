@@ -617,28 +617,42 @@ async function sendStudentMsg(){
 }
 
 // ---------- المحادثة: الأستاذ ----------
+let INBOX = {}, OPEN_SID = null;
 async function loadInbox(){
-  const rows = await sb('GET', `/rest/v1/messages?select=id,student_id,body,from_role,kind,attachment_url,created_at,group_subject_id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.desc&limit=300`);
-  if (!rows.length) { $('tInbox').innerHTML = '<div class="card"><h2>رسائل التلاميذ</h2><div class="note">لا توجد رسائل</div></div>'; return; }
+  const rows = await sb('GET', `/rest/v1/messages?select=id,student_id,body,from_role,kind,created_at,group_subject_id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.desc&limit=500`);
   const sids = [...new Set(rows.map(r => r.student_id))];
   const names = {};
-  (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
-  const by = {};
-  rows.forEach(r => (by[r.student_id] = by[r.student_id] || []).push(r));
-  $('tInbox').innerHTML = '<div class="card"><h2>رسائل التلاميذ</h2></div>' + Object.keys(by).map(sid => {
-    const recent = by[sid].slice(0, 5).reverse();
-    const last = by[sid][0];
-    return `<div class="card"><b>${esc(names[sid] || '?')}</b>
-      ${recent.map(m => `<div style="margin-top:6px;white-space:pre-wrap"><span class="note">${m.from_role === 'student' ? 'التلميذ' : 'أنت'}${m.kind === 'homework' ? ' · واجب' : ''}</span>
-        <div>${esc(m.body || '')}</div>
-        ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}</div>`).join('')}
-      <textarea id="ri_${sid}" rows="2" placeholder="ردّ على التلميذ..." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
-      <button onclick="replyStudent(${sid}, ${last.group_subject_id || 'null'})" style="margin-top:6px">إرسال الرد</button>
-    </div>`;
-  }).join('');
+  if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
+  INBOX = { rows, names, sids };
+  $('tInbox').innerHTML = '<div class="card"><h2>رسائل التلاميذ</h2>' + (sids.length ? sids.map(sid => {
+    const last = rows.find(r => r.student_id === sid);
+    const preview = last ? (last.kind === 'homework' ? '📝 واجب: ' : '') + (last.body || '') : '';
+    return `<div onclick="openChat(${sid})" style="padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer">
+      <b>${esc(names[sid] || '?')}</b>
+      <div class="note">${esc(preview.slice(0, 60))}</div></div>`;
+  }).join('') : '<div class="note">لا توجد رسائل</div>') + '</div><div id="tChatBox"></div>';
+  if (OPEN_SID) openChat(OPEN_SID);
 }
+async function openChat(sid){
+  OPEN_SID = sid;
+  const msgs = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,created_at,group_subject_id&student_id=eq.${sid}&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.asc&limit=500`);
+  const lastGs = msgs.length ? msgs[msgs.length - 1].group_subject_id : null;
+  $('tChatBox').innerHTML = `<div class="card">
+      <div class="row"><b>${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">إغلاق</button></div>
+      <div style="margin-top:10px;max-height:420px;overflow:auto">
+        ${msgs.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
+          <span class="note">${m.from_role === 'student' ? 'التلميذ' : 'أنت'}${m.kind === 'homework' ? ' · واجب' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
+          <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
+          ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}
+        </div>`).join('') || '<div class="note">لا توجد رسائل بعد</div>'}
+      </div>
+      <textarea id="tr_${sid}" rows="2" placeholder="اكتب ردك..." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
+      <button onclick="replyStudent(${sid}, ${lastGs || 'null'})" style="margin-top:6px">إرسال</button>
+    </div>`;
+}
+function closeChat(){ OPEN_SID = null; $('tChatBox').innerHTML = ''; }
 async function replyStudent(sid, gsid){
-  const body = $('ri_' + sid).value.trim();
+  const body = $('tr_' + sid).value.trim();
   if (!body) return;
   try {
     await sb('POST', '/rest/v1/messages', { teacher_id: ME.teacher_id, student_id: sid, group_subject_id: gsid, from_role: 'teacher', kind: 'text', body }, 'return=minimal');
