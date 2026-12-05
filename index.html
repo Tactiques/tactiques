@@ -115,13 +115,28 @@
     <select id="tMonth" onchange="TMONTH=this.value;loadTeacher()"></select>
     <div id="tMsg" class="msg"></div>
   </div>
+  <div id="tInbox"></div>
   <div id="tGroups"></div>
 </div>
 
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
   <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
+  <div class="row" style="margin:10px 0"><button id="stA" onclick="showSTab('l')">الدروس</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
   <div id="sList"></div>
+  <div id="sChat" style="display:none">
+    <div class="card">
+      <select id="cTeacher" onchange="loadThread()"><option value="">اختر المادة والأستاذ</option></select>
+      <div id="cThread" style="margin-top:10px;max-height:360px;overflow:auto"></div>
+      <div style="margin-top:10px">
+        <label class="note"><input type="checkbox" id="cHw" style="width:auto"> إرسال كواجب منزلي</label>
+        <textarea id="cBody" rows="3" placeholder="اكتب رسالتك أو وصف الواجب" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
+        <input id="cLink" placeholder="رابط الواجب (اختياري، https://...)" style="margin-top:6px">
+        <button onclick="sendStudentMsg()" style="margin-top:6px">إرسال</button>
+      </div>
+      <div id="cMsg" class="msg"></div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -493,6 +508,7 @@ async function loadTeacher(){
   if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
   const lessons = await sb('GET', `/rest/v1/lessons?select=id,title,lesson_date,group_subject_id&teacher_id=eq.${esc(ME.teacher_id)}&month=eq.${TMONTH}&order=lesson_date.desc`);
   gs.sort((a,b) => a.subject.localeCompare(b.subject));
+  await loadInbox();
   $('tGroups').innerHTML = gs.map(g => {
     const tr = tracks.find(t => t.id === g.track_id);
     const list = sms.filter(r => r.group_subject_id === g.id)
@@ -536,7 +552,8 @@ async function startStudent(me){
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('teacherApp').style.display = 'none';
   $('studentApp').style.display = '';
   const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
-  if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; return; }
+  if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
+  $('stA').parentElement.style.display = ''; showSTab('l');
   const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
   if (!rows.length) { $('sList').innerHTML = '<div class="card">لا توجد دروس بعد</div>'; return; }
   const byMonth = {};
@@ -549,6 +566,84 @@ async function startStudent(me){
       ${safeUrl(l.video_url) ? `<p><a href="${safeUrl(l.video_url)}" target="_blank" rel="noopener">▶ فتح الفيديو</a></p>` : ''}
       ${safeUrl(l.pdf_url) ? `<p><a href="${safeUrl(l.pdf_url)}" target="_blank" rel="noopener">📄 فتح الملف PDF</a></p>` : ''}
     </div>`).join('')}`).join('');
+}
+// ---------- المحادثة والواجبات: التلميذ ----------
+function showSTab(t){
+  $('sList').style.display = t === 'l' ? '' : 'none';
+  $('sChat').style.display = t === 'c' ? '' : 'none';
+  $('stA').className = t === 'l' ? '' : 'alt';
+  $('stB').className = t === 'c' ? '' : 'alt';
+  if (t === 'c') loadChatTargets();
+}
+let CHAT_TARGETS = [];
+async function loadChatTargets(){
+  const sm = await sb('GET', `/rest/v1/subject_months?select=group_subject_id&student_id=eq.${ME.student_id}&month=eq.${currentMonthKey()}`);
+  if (!sm.length) { $('cTeacher').innerHTML = '<option value="">لا توجد مواد مسجلة هذا الشهر</option>'; CHAT_TARGETS = []; return; }
+  const ids = [...new Set(sm.map(r => r.group_subject_id))];
+  const gs = await sb('GET', `/rest/v1/group_subjects?select=id,subject,teacher_id&id=in.(${ids.join(',')})`);
+  const teachers = await sb('GET', '/rest/v1/teachers?select=id,name');
+  CHAT_TARGETS = gs.filter(g => g.teacher_id).map(g => ({
+    gsid: g.id, teacher: g.teacher_id,
+    label: g.subject + ' — ' + ((teachers.find(t => t.id === g.teacher_id) || {}).name || g.teacher_id)
+  }));
+  $('cTeacher').innerHTML = '<option value="">اختر المادة والأستاذ</option>' + CHAT_TARGETS.map((c, i) => `<option value="${i}">${esc(c.label)}</option>`).join('');
+}
+function selTarget(){ const i = $('cTeacher').value; return i === '' ? null : CHAT_TARGETS[+i]; }
+async function loadThread(){
+  const c = selTarget(); $('cMsg').textContent = '';
+  if (!c) { $('cThread').innerHTML = ''; return; }
+  const rows = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,created_at&student_id=eq.${ME.student_id}&teacher_id=eq.${encodeURIComponent(c.teacher)}&order=created_at.asc&limit=200`);
+  $('cThread').innerHTML = rows.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
+      <span class="note">${m.from_role === 'student' ? 'أنت' : 'الأستاذ'}${m.kind === 'homework' ? ' · واجب' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
+      <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
+      ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}
+    </div>`).join('') || '<div class="note">لا توجد رسائل بعد</div>';
+}
+async function sendStudentMsg(){
+  const c = selTarget();
+  const body = $('cBody').value.trim(), link = $('cLink').value.trim(), hw = $('cHw').checked;
+  if (!c) { $('cMsg').textContent = 'اختر المادة والأستاذ'; return; }
+  if (!body && !link) { $('cMsg').textContent = 'اكتب الرسالة أو أضف رابطاً'; return; }
+  if (link && !/^https?:\/\//i.test(link)) { $('cMsg').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
+  try {
+    await sb('POST', '/rest/v1/messages', {
+      student_id: ME.student_id, teacher_id: c.teacher, group_subject_id: c.gsid,
+      from_role: 'student', kind: hw ? 'homework' : 'text', body: body || null, attachment_url: link || null
+    }, 'return=minimal');
+    $('cBody').value = ''; $('cLink').value = ''; $('cHw').checked = false;
+    $('cMsg').textContent = 'تم الإرسال';
+    await loadThread();
+  } catch(e) { $('cMsg').textContent = 'خطأ: ' + e.message; }
+}
+
+// ---------- المحادثة: الأستاذ ----------
+async function loadInbox(){
+  const rows = await sb('GET', `/rest/v1/messages?select=id,student_id,body,from_role,kind,attachment_url,created_at,group_subject_id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.desc&limit=300`);
+  if (!rows.length) { $('tInbox').innerHTML = '<div class="card"><h2>رسائل التلاميذ</h2><div class="note">لا توجد رسائل</div></div>'; return; }
+  const sids = [...new Set(rows.map(r => r.student_id))];
+  const names = {};
+  (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
+  const by = {};
+  rows.forEach(r => (by[r.student_id] = by[r.student_id] || []).push(r));
+  $('tInbox').innerHTML = '<div class="card"><h2>رسائل التلاميذ</h2></div>' + Object.keys(by).map(sid => {
+    const recent = by[sid].slice(0, 5).reverse();
+    const last = by[sid][0];
+    return `<div class="card"><b>${esc(names[sid] || '?')}</b>
+      ${recent.map(m => `<div style="margin-top:6px;white-space:pre-wrap"><span class="note">${m.from_role === 'student' ? 'التلميذ' : 'أنت'}${m.kind === 'homework' ? ' · واجب' : ''}</span>
+        <div>${esc(m.body || '')}</div>
+        ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}</div>`).join('')}
+      <textarea id="ri_${sid}" rows="2" placeholder="ردّ على التلميذ..." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
+      <button onclick="replyStudent(${sid}, ${last.group_subject_id || 'null'})" style="margin-top:6px">إرسال الرد</button>
+    </div>`;
+  }).join('');
+}
+async function replyStudent(sid, gsid){
+  const body = $('ri_' + sid).value.trim();
+  if (!body) return;
+  try {
+    await sb('POST', '/rest/v1/messages', { teacher_id: ME.teacher_id, student_id: sid, group_subject_id: gsid, from_role: 'teacher', kind: 'text', body }, 'return=minimal');
+    await loadInbox();
+  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
 }
 if (TOKEN) start();
 </script>
