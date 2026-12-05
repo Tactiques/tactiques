@@ -655,7 +655,13 @@ function localizeTeacher(){
   root.querySelectorAll('[placeholder]').forEach(el => { el.placeholder = translateTeacherText(el.placeholder); });
 }
 
+// خلفية سوداء لكامل الصفحة ولشريط الهاتف للأستاذ والتلميذ
+function setDarkChrome(on){
+  document.body.style.background = on ? "#000" : "";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = on ? "#000000" : "#c8461a";
+}
 async function startTeacher(me){
+  setDarkChrome(true);
   ME = me;
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('studentApp').style.display = 'none';
   $('teacherApp').style.display = '';
@@ -816,6 +822,7 @@ async function loadStudentGroupChats(){
 
 // ---------- التلميذ ----------
 async function startStudent(me){
+  setDarkChrome(true);
   ME = me;
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('teacherApp').style.display = 'none';
   $('studentApp').style.display = '';
