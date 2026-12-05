@@ -137,6 +137,13 @@
   #teacherApp [style*="#e0f2fe"],#studentApp [style*="#e0f2fe"]{background:#7f1d1d !important;color:#fff !important}
   #teacherApp [style*="#f1f5f9"],#studentApp [style*="#f1f5f9"]{background:#1c1c1c !important;color:#f2f2f2 !important}
   #teacherApp div[style*="border-top"],#studentApp div[style*="border-top"]{border-color:#2a2a2a !important}
+  /* الشعار يساراً مع الاسم، وقائمة سفلية */
+  .logo-s{height:54px;width:auto;margin-inline-end:8px;filter:drop-shadow(0 0 8px rgba(230,20,20,.4))}
+  #teacherApp,#studentApp{padding-bottom:96px !important}
+  #teacherApp .bnav,#studentApp .bnav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;background:#000;border-top:1px solid #d7191b;box-shadow:0 -4px 16px rgba(230,20,20,.3);padding:6px 0}
+  #teacherApp .bnav .bnav-i,#studentApp .bnav .bnav-i{background:none !important;box-shadow:none !important;border:none !important;color:#bdbdbd !important;font-size:13px !important;padding:4px 6px !important;display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;border-radius:0 !important}
+  #teacherApp .bnav .bnav-i .bi,#studentApp .bnav .bnav-i .bi{font-size:20px;line-height:1}
+  #teacherApp .bnav .bnav-i:hover,#studentApp .bnav .bnav-i:hover,#teacherApp .bnav .bnav-i:focus,#studentApp .bnav .bnav-i:focus{color:#ff4d4d !important}
 </style>
 </head>
 <body>
@@ -263,8 +270,7 @@
 </div>
 
 <div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
-<img class="logo" src="logo-tf.png" alt="Tactiques formation">
-  <header><h1>Mes cours</h1><button class="alt" onclick="logout()">Déconnexion</button></header>
+  <header><img class="logo-s" src="logo-tf.png" alt="Tactiques formation"><h1>Mes cours</h1><button class="alt" onclick="logout()">Déconnexion</button></header>
   <div class="card">
     <select id="tMonth" onchange="TMONTH=this.value;loadTeacher()"></select>
     <div id="tMsg" class="msg"></div>
@@ -274,8 +280,7 @@
 </div>
 
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
-<img class="logo" src="logo-tf.png" alt="Tactiques formation">
-  <header><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
+  <header><img class="logo-s" src="logo-tf.png" alt="Tactiques formation"><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
   <div id="sAnn"></div>
   <div id="sHome"></div>
@@ -677,7 +682,7 @@ const FR_TO_AR = [
   ['Saisissez le titre de la leçon','أدخل عنوان الدرس'],
   ['Discussion de groupe','دردشة المجموعة'], ['Chat ouvert','الدردشة مفتوحة'], ['Chat fermé','الدردشة مغلقة'],
   ['Ouvrir le chat','فتح الدردشة'], ['Fermer le chat','إغلاق الدردشة'], ['Écrivez un message au groupe','اكتب رسالة للمجموعة'],
-  ['Professeur','الأستاذ'], ['Responsable','المسؤول'], ['Mathématiques','الرياضيات'], ['Physique-Chimie','الفيزياء والكيمياء'],
+  ['Professeur','الأستاذ'], ['Responsable','المسؤول'], ['Accueil','الرئيسية'], ['Quitter','خروج'], ['Cours','الدروس'], ['Messages','الرسائل'], ['Mathématiques','الرياضيات'], ['Physique-Chimie','الفيزياء والكيمياء'],
   ['SVT','علوم الحياة والأرض'], ['Anglais','الإنجليزية'], ['Arabe','العربية'], ['Français','الفرنسية'],
   ['Histoire-Géographie','التاريخ والجغرافيا'], ['Traduction','الترجمة'], ['Sciences industrielles','العلوم الصناعية'],
   ['Novembre','نونبر'], ['Décembre','دجنبر'], ['Janvier','يناير'], ['Février','فبراير'], ['Mars','مارس'], ['Avril','أبريل'], ['Mai','ماي'], ['Juin','يونيو']
@@ -694,6 +699,12 @@ function localizeTeacher(){
 }
 
 // خلفية سوداء لكامل الصفحة ولشريط الهاتف للأستاذ والتلميذ
+// قائمة سفلية ثابتة للأستاذ والتلميذ
+function buildBNav(id, items){
+  let n = document.getElementById(id + '_bnav');
+  if (!n) { n = document.createElement('nav'); n.id = id + '_bnav'; n.className = 'bnav'; $(id).appendChild(n); }
+  n.innerHTML = items.map(([ic, label, js]) => `<button class="bnav-i" onclick="${js}"><span class="bi">${ic}</span>${label}</button>`).join('');
+}
 function setDarkChrome(on){
   document.body.style.background = on ? "#050505" : "";
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "#050505";
@@ -706,6 +717,7 @@ async function startTeacher(me){
   ME.lang = 'fr';
   try { const r = await sb('GET', '/rest/v1/teachers?select=lang&id=eq.' + encodeURIComponent(ME.teacher_id)); if (r[0] && r[0].lang) ME.lang = r[0].lang; } catch(e) {}
   $('teacherApp').dir = ME.lang === 'ar' ? 'rtl' : 'ltr';
+  buildBNav('teacherApp', [['🏠','Accueil',"window.scrollTo({top:0,behavior:'smooth'})"],['💬','Messages',"document.getElementById('tInbox').scrollIntoView({behavior:'smooth'})"],['📚','Cours',"document.getElementById('tGroups').scrollIntoView({behavior:'smooth'})"],['⎋','Quitter','logout()']]);
   const ms = seasonMonths(seasons().current);
   if (!ms.includes(TMONTH)) TMONTH = ms.includes(currentMonthKey()) ? currentMonthKey() : ms[0];
   $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabelFr(m)}</option>`).join('');
@@ -864,6 +876,7 @@ async function startStudent(me){
   ME = me;
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('teacherApp').style.display = 'none';
   $('studentApp').style.display = '';
+  buildBNav('studentApp', [['🏠','الرئيسية',"showSTab('l')"],['📢','إعلانات',"showSTab('n')"],['📝','امتحانات',"showSTab('e')"],['💬','المحادثة',"showSTab('c')"]]);
   try {
     const sn = await sb('GET', '/rest/v1/students?select=name&id=eq.' + me.student_id);
     if (sn[0] && sn[0].name) $('sName').textContent = sn[0].name;
