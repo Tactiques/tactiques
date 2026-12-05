@@ -132,6 +132,7 @@
         <label class="note"><input type="checkbox" id="cHw" style="width:auto"> إرسال كواجب منزلي</label>
         <textarea id="cBody" rows="3" placeholder="اكتب رسالتك أو وصف الواجب" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
         <input id="cLink" placeholder="رابط الواجب (اختياري، https://...)" style="margin-top:6px">
+        <input id="cFile" type="file" accept="application/pdf,image/*" style="margin-top:6px;width:100%">
         <button onclick="sendStudentMsg()" style="margin-top:6px">إرسال</button>
       </div>
       <div id="cMsg" class="msg"></div>
@@ -476,7 +477,7 @@ async function whoAmI(){
   const b = TOKEN.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
   const payload = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
   const rows = await sb('GET', '/rest/v1/profiles?select=role,teacher_id,student_id&user_id=eq.' + payload.sub);
-  return rows[0] || {};
+  return { ...(rows[0] || {}), uid: payload.sub };
 }
 
 // ---------- الدروس: أدوات مشتركة ----------
@@ -588,29 +589,54 @@ async function loadChatTargets(){
   }));
   $('cTeacher').innerHTML = '<option value="">اختر المادة والأستاذ</option>' + CHAT_TARGETS.map((c, i) => `<option value="${i}">${esc(c.label)}</option>`).join('');
 }
+async function uploadChatFile(file){
+  if (!file) return null;
+  if (file.size > 10 * 1024 * 1024) throw new Error('الملف أكبر من 10 MB');
+  const ext = ((file.name.split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '') || 'bin').toLowerCase();
+  const path = `${ME.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const r = await fetch(`${SB_URL}/storage/v1/object/chat-files/${path}`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + TOKEN, 'Content-Type': file.type || 'application/octet-stream' },
+    body: file
+  });
+  if (!r.ok) throw new Error('فشل رفع الملف: ' + (await r.text()));
+  return path;
+}
+async function openChatFile(path){
+  try {
+    const r = await sb('POST', `/storage/v1/object/sign/chat-files/${path}`, { expiresIn: 3600 });
+    window.open(SB_URL + '/storage/v1' + r.signedURL, '_blank', 'noopener');
+  } catch(e) { alert('تعذر فتح الملف: ' + e.message); }
+}
+function fileButton(path){
+  return path ? `<button class="alt" onclick="openChatFile('${path}')" style="margin-top:6px">📎 فتح الملف</button>` : '';
+}
 function selTarget(){ const i = $('cTeacher').value; return i === '' ? null : CHAT_TARGETS[+i]; }
 async function loadThread(){
   const c = selTarget(); $('cMsg').textContent = '';
   if (!c) { $('cThread').innerHTML = ''; return; }
-  const rows = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,created_at&student_id=eq.${ME.student_id}&teacher_id=eq.${encodeURIComponent(c.teacher)}&order=created_at.asc&limit=200`);
+  const rows = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,attachment_path,created_at&student_id=eq.${ME.student_id}&teacher_id=eq.${encodeURIComponent(c.teacher)}&order=created_at.asc&limit=200`);
   $('cThread').innerHTML = rows.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
       <span class="note">${m.from_role === 'student' ? 'أنت' : 'الأستاذ'}${m.kind === 'homework' ? ' · واجب' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
       <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
       ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}
+      ${fileButton(m.attachment_path)}
     </div>`).join('') || '<div class="note">لا توجد رسائل بعد</div>';
 }
 async function sendStudentMsg(){
   const c = selTarget();
   const body = $('cBody').value.trim(), link = $('cLink').value.trim(), hw = $('cHw').checked;
+  const file = $('cFile').files[0];
   if (!c) { $('cMsg').textContent = 'اختر المادة والأستاذ'; return; }
-  if (!body && !link) { $('cMsg').textContent = 'اكتب الرسالة أو أضف رابطاً'; return; }
+  if (!body && !link && !file) { $('cMsg').textContent = 'اكتب الرسالة أو أضف رابطاً أو ملفاً'; return; }
   if (link && !/^https?:\/\//i.test(link)) { $('cMsg').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
   try {
+    const path = await uploadChatFile(file);
     await sb('POST', '/rest/v1/messages', {
       student_id: ME.student_id, teacher_id: c.teacher, group_subject_id: c.gsid,
-      from_role: 'student', kind: hw ? 'homework' : 'text', body: body || null, attachment_url: link || null
+      from_role: 'student', kind: hw ? 'homework' : 'text', body: body || null, attachment_url: link || null, attachment_path: path
     }, 'return=minimal');
-    $('cBody').value = ''; $('cLink').value = ''; $('cHw').checked = false;
+    $('cBody').value = ''; $('cLink').value = ''; $('cHw').checked = false; $('cFile').value = '';
     $('cMsg').textContent = 'تم الإرسال';
     await loadThread();
   } catch(e) { $('cMsg').textContent = 'خطأ: ' + e.message; }
@@ -635,7 +661,7 @@ async function loadInbox(){
 }
 async function openChat(sid){
   OPEN_SID = sid;
-  const msgs = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,created_at,group_subject_id&student_id=eq.${sid}&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.asc&limit=500`);
+  const msgs = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,attachment_path,created_at,group_subject_id&student_id=eq.${sid}&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.asc&limit=500`);
   const lastGs = msgs.length ? msgs[msgs.length - 1].group_subject_id : null;
   $('tChatBox').innerHTML = `<div class="card">
       <div class="row"><b>${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">إغلاق</button></div>
@@ -644,18 +670,22 @@ async function openChat(sid){
           <span class="note">${m.from_role === 'student' ? 'التلميذ' : 'أنت'}${m.kind === 'homework' ? ' · واجب' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
           <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
           ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}
+          ${fileButton(m.attachment_path)}
         </div>`).join('') || '<div class="note">لا توجد رسائل بعد</div>'}
       </div>
       <textarea id="tr_${sid}" rows="2" placeholder="اكتب ردك..." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
+      <input id="tf_${sid}" type="file" accept="application/pdf,image/*" style="margin-top:6px;width:100%">
       <button onclick="replyStudent(${sid}, ${lastGs || 'null'})" style="margin-top:6px">إرسال</button>
     </div>`;
 }
 function closeChat(){ OPEN_SID = null; $('tChatBox').innerHTML = ''; }
 async function replyStudent(sid, gsid){
   const body = $('tr_' + sid).value.trim();
-  if (!body) return;
+  const file = $('tf_' + sid).files[0];
+  if (!body && !file) return;
   try {
-    await sb('POST', '/rest/v1/messages', { teacher_id: ME.teacher_id, student_id: sid, group_subject_id: gsid, from_role: 'teacher', kind: 'text', body }, 'return=minimal');
+    const path = await uploadChatFile(file);
+    await sb('POST', '/rest/v1/messages', { teacher_id: ME.teacher_id, student_id: sid, group_subject_id: gsid, from_role: 'teacher', kind: 'text', body: body || null, attachment_path: path }, 'return=minimal');
     await loadInbox();
   } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
 }
