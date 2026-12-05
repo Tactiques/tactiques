@@ -569,6 +569,7 @@ async function startTeacher(me){
   $('teacherApp').style.display = '';
   ME.lang = 'fr';
   try { const r = await sb('GET', '/rest/v1/teachers?select=lang&id=eq.' + encodeURIComponent(ME.teacher_id)); if (r[0] && r[0].lang) ME.lang = r[0].lang; } catch(e) {}
+  $('teacherApp').dir = ME.lang === 'ar' ? 'rtl' : 'ltr';
   const ms = seasonMonths(seasons().current);
   if (!ms.includes(TMONTH)) TMONTH = ms.includes(currentMonthKey()) ? currentMonthKey() : ms[0];
   $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabelFr(m)}</option>`).join('');
