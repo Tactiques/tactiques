@@ -531,10 +531,45 @@ const SUBJ_FR = { Math: 'Mathématiques', PC: 'Physique-Chimie', SVT: 'SVT', Phi
 const MONTHS_FR = ['Novembre', 'Décembre', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin'];
 function monthLabelFr(m){ const i = [11,12,1,2,3,4,5,6].indexOf(+m.slice(5)); return (i >= 0 ? MONTHS_FR[i] : m) + ' ' + m.slice(0,4); }
 
+// أساتذة يبقون بالعربية (lang = 'ar' في جدول teachers)؛ الباقي يرون الواجهة بالفرنسية
+const FR_TO_AR = [
+  ['Mes cours','دروسي'], ['Déconnexion','خروج'], ['Fermer','إغلاق'],
+  ['Messages des élèves','رسائل التلاميذ'], ['nouveau(x)','جديد'], ['Aucun message pour le moment','لا توجد رسائل بعد'],
+  ['Aucun message','لا توجد رسائل'], ['Envoyer la leçon aux élèves','إرسال الدرس إلى التلاميذ'], ['Envoyer','إرسال'],
+  ['Écrivez votre réponse...','اكتب ردك...'], ['Titre de la leçon','عنوان الدرس'], ['Lien vidéo (https://...)','رابط الفيديو (https://...)'],
+  ['Lien PDF (facultatif)','رابط PDF (اختياري)'], ['Texte de la leçon ou exercices','نص الدرس أو التمارين'],
+  ['Leçons de ce mois :','دروس هذا الشهر :'], ['Leçon envoyée aux élèves','تم إرسال الدرس إلى التلاميذ'],
+  ['Aucune matière liée à votre compte','لا توجد مادة مرتبطة بحسابك'], ['Aucun élève inscrit ce mois-ci','لا يوجد تلاميذ مسجلون هذا الشهر'],
+  ['élève(s)','تلميذ'], ['Élève','تلميذ'], ['Vous','أنت'], ['Devoir à la maison','واجب منزلي'], ['Titre du devoir','عنوان الواجب'],
+  ['Détails du devoir','تفاصيل الواجب'], ['Publier le devoir','نشر الواجب'], ['rendu ','سلّم '], ['Devoir','واجب'],
+  ['Question de quiz','سؤال اختبار'], ['question(s)','سؤال'], ['Aucune leçon précise','بدون درس محدد'],
+  ['Énoncé de la question','نص السؤال'], ['Bonne réponse : choix 1','الإجابة الصحيحة : الاختيار 1'],
+  ['Bonne réponse : choix 2','الإجابة الصحيحة : الاختيار 2'], ['Bonne réponse : choix 3','الإجابة الصحيحة : الاختيار 3'],
+  ['Bonne réponse : choix 4','الإجابة الصحيحة : الاختيار 4'], ['Ajouter la question','إضافة السؤال'],
+  ['Choix 1','الاختيار 1'], ['Choix 2','الاختيار 2'], ['Choix 3','الاختيار 3'], ['Choix 4','الاختيار 4'],
+  ['Saisissez le titre de la leçon','أدخل عنوان الدرس'], ['Mathématiques','الرياضيات'], ['Physique-Chimie','الفيزياء والكيمياء'],
+  ['SVT','علوم الحياة والأرض'], ['Anglais','الإنجليزية'], ['Arabe','العربية'], ['Français','الفرنسية'],
+  ['Histoire-Géographie','التاريخ والجغرافيا'], ['Traduction','الترجمة'], ['Sciences industrielles','العلوم الصناعية'],
+  ['Novembre','نونبر'], ['Décembre','دجنبر'], ['Janvier','يناير'], ['Février','فبراير'], ['Mars','مارس'], ['Avril','أبريل'], ['Mai','ماي'], ['Juin','يونيو']
+].sort((a, b) => b[0].length - a[0].length);
+function translateTeacherText(t){ FR_TO_AR.forEach(([f, a]) => { t = t.split(f).join(a); }); return t; }
+function localizeTeacher(){
+  if (!ME || ME.lang !== 'ar') return;
+  const root = $('teacherApp');
+  // نصوص المستخدمين (أسماء، عناوين، رسائل) تبقى كما كتبها أصحابها
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest('.udata') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n => { n.nodeValue = translateTeacherText(n.nodeValue); });
+  root.querySelectorAll('[placeholder]').forEach(el => { el.placeholder = translateTeacherText(el.placeholder); });
+}
+
 async function startTeacher(me){
   ME = me;
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('studentApp').style.display = 'none';
   $('teacherApp').style.display = '';
+  ME.lang = 'fr';
+  try { const r = await sb('GET', '/rest/v1/teachers?select=lang&id=eq.' + encodeURIComponent(ME.teacher_id)); if (r[0] && r[0].lang) ME.lang = r[0].lang; } catch(e) {}
+  $('teacherApp').dir = ME.lang === 'ar' ? 'rtl' : 'ltr';
   const ms = seasonMonths(seasons().current);
   if (!ms.includes(TMONTH)) TMONTH = ms.includes(currentMonthKey()) ? currentMonthKey() : ms[0];
   $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabelFr(m)}</option>`).join('');
@@ -545,7 +580,7 @@ async function startTeacher(me){
 async function loadTeacher(){
   $('tMsg').textContent = ''; $('tGroups').innerHTML = '';
   const gs = await sb('GET', '/rest/v1/group_subjects?select=id,subject,track_id&teacher_id=eq.' + ME.teacher_id);
-  if (!gs.length) { $('tMsg').textContent = 'Aucune matière liée à votre compte'; return; }
+  if (!gs.length) { $('tMsg').textContent = 'Aucune matière liée à votre compte'; localizeTeacher(); return; }
   const ids = gs.map(g => g.id);
   const tracks = await sb('GET', '/rest/v1/tracks?select=id,name,level');
   const sms = await sb('GET', `/rest/v1/subject_months?select=student_id,group_subject_id,active&month=eq.${TMONTH}&group_subject_id=in.(${ids.join(',')})&limit=50000`);
@@ -567,10 +602,10 @@ async function loadTeacher(){
     const mine = lessons.filter(l => l.group_subject_id === g.id);
     const hwList = hw.filter(x => x.group_subject_id === g.id);
     const qCount = qz.filter(x => x.group_subject_id === g.id).length;
-    const lessonOpts = lsn.filter(l => l.group_subject_id === g.id).map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('');
+    const lessonOpts = lsn.filter(l => l.group_subject_id === g.id).map(l => `<option class="udata" value="${l.id}">${esc(l.title)}</option>`).join('');
     return `<div class="card">
       <h2>${esc(tr ? (tr.level === tr.name ? tr.name : tr.level + ' ' + tr.name) : '')} — ${esc(SUBJ_FR[g.subject] || g.subject)} <span class="note">(${list.length} élève(s))</span></h2>
-      <div class="note">${list.length ? list.map(s => `${esc(s.name)} ${s.paid ? '✓' : '✗'}`).join(' · ') : 'Aucun élève inscrit ce mois-ci'}</div>
+      <div class="note">${list.length ? list.map(s => `<span class="udata">${esc(s.name)}</span> ${s.paid ? '✓' : '✗'}`).join(' · ') : 'Aucun élève inscrit ce mois-ci'}</div>
       <div style="margin-top:10px">
         <input id="tt_${g.id}" placeholder="Titre de la leçon">
         <input id="tv_${g.id}" placeholder="Lien vidéo (https://...)" style="margin-top:6px">
@@ -581,7 +616,7 @@ async function loadTeacher(){
       </div>
       <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px">
         <b>Devoir à la maison</b>
-        ${hwList.map(x => `<div class="note">${esc(x.title)} · للتسليم ${esc(x.due_date || '—')} · rendu ${subs.filter(s => s.assignment_id === x.id).length}</div>`).join('')}
+        ${hwList.map(x => `<div class="note"><span class="udata">${esc(x.title)}</span> · للتسليم ${esc(x.due_date || '—')} · rendu ${subs.filter(s => s.assignment_id === x.id).length}</div>`).join('')}
         <input id="hwt_${g.id}" placeholder="Titre du devoir" style="margin-top:6px">
         <input id="hwd_${g.id}" type="date" style="margin-top:6px">
         <textarea id="hwb_${g.id}" rows="2" placeholder="Détails du devoir" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
@@ -598,9 +633,10 @@ async function loadTeacher(){
         <select id="qza_${g.id}" style="margin-top:6px"><option value="0">Bonne réponse : choix 1</option><option value="1">Bonne réponse : choix 2</option><option value="2">Bonne réponse : choix 3</option><option value="3">Bonne réponse : choix 4</option></select>
         <button onclick="addQuiz(${g.id})" style="margin-top:6px">Ajouter la question</button>
       </div>
-      <div class="note" style="margin-top:8px">${mine.length ? 'Leçons de ce mois : ' + mine.map(l => esc(l.title)).join(' · ') : ''}</div>
+      <div class="note" style="margin-top:8px">${mine.length ? 'Leçons de ce mois : ' + mine.map(l => `<span class="udata">${esc(l.title)}</span>`).join(' · ') : ''}</div>
     </div>`;
   }).join('');
+  localizeTeacher();
 }
 async function tSave(gsid){
   const v = id => $(id + gsid).value.trim();
@@ -730,9 +766,10 @@ async function loadInbox(){
     const last = rows.find(r => r.student_id === sid);
     const preview = last ? (last.kind === 'homework' ? '📝 Devoir : ' : '') + (last.body || '') : '';
     return `<div onclick="openChat(${sid})" style="padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer">
-      <b>${esc(names[sid] || '?')}</b>
-      <div class="note">${esc(preview.slice(0, 60))}</div></div>`;
+      <b class="udata">${esc(names[sid] || '?')}</b>
+      <div class="note"><span class="udata">${esc(preview.slice(0, 60))}</span></div></div>`;
   }).join('') : '<div class="note">Aucun message</div>') + '</div><div id="tChatBox"></div>';
+  localizeTeacher();
   if (OPEN_SID) openChat(OPEN_SID);
 }
 async function openChat(sid){
@@ -740,11 +777,11 @@ async function openChat(sid){
   const msgs = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,attachment_path,created_at,group_subject_id&student_id=eq.${sid}&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.asc&limit=500`);
   const lastGs = msgs.length ? msgs[msgs.length - 1].group_subject_id : null;
   $('tChatBox').innerHTML = `<div class="card">
-      <div class="row"><b>${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">Fermer</button></div>
+      <div class="row"><b class="udata">${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">Fermer</button></div>
       <div style="margin-top:10px;max-height:420px;overflow:auto">
         ${msgs.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
           <span class="note">${m.from_role === 'student' ? 'Élève' : 'Vous'}${m.kind === 'homework' ? ' · Devoir' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
-          <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
+          <div class="udata" style="white-space:pre-wrap">${esc(m.body || '')}</div>
           ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 Ouvrir le lien</a>` : ''}
           ${fileButton(m.attachment_path)}
         </div>`).join('') || '<div class="note">Aucun message pour le moment</div>'}
@@ -753,6 +790,7 @@ async function openChat(sid){
       <input id="tf_${sid}" type="file" accept="application/pdf,image/*" style="margin-top:6px;width:100%">
       <button onclick="replyStudent(${sid}, ${lastGs || 'null'})" style="margin-top:6px">Envoyer</button>
     </div>`;
+  localizeTeacher();
 }
 function closeChat(){ OPEN_SID = null; $('tChatBox').innerHTML = ''; }
 async function replyStudent(sid, gsid){
