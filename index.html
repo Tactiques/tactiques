@@ -100,6 +100,18 @@
   #teacherApp [style*="#e0f2fe"],#studentApp [style*="#e0f2fe"]{background:#005c4b !important;color:#fff}
   #teacherApp [style*="#f1f5f9"],#studentApp [style*="#f1f5f9"]{background:#3a3a37 !important;color:#fff}
   #teacherApp div[style*="border-top"],#studentApp div[style*="border-top"]{border-color:#3d3d3a !important}
+  /* الوضع الداكن لشاشة المسؤول والمسير */
+  #app{--dark:#f5f5f4;--head:#3a3a37;--line:#4a4a46;background:#262624;color:#f5f5f4;padding:4px;border-radius:12px}
+  #app .card{background:#30302d;color:#f5f5f4;border-color:#3d3d3a}
+  #app input,#app select,#app textarea{background:#3a3a37;color:#f5f5f4;border:1px solid #4a4a46}
+  #app option{background:#3a3a37;color:#f5f5f4}
+  #app input::placeholder,#app textarea::placeholder{color:#8f8b85}
+  #app td{color:#f5f5f4}
+  #app h1,#app h2,#app b{color:#f5f5f4}
+  #app .note{color:#a8a29e}
+  #app .brand{color:#00a884;text-shadow:none}
+  #app button.alt{background:#3a3a37;color:#f5f5f4;border:1px solid #4a4a46}
+  #app header{background:#1f1e1d;border-radius:10px;padding:8px 12px}
 </style>
 </head>
 <body>
@@ -599,6 +611,7 @@ async function start(){
   if (me.role === 'teacher') return startTeacher(me);
   if (me.role === 'student') return startStudent(me);
   $('app').style.display = '';
+  setDarkChrome(true);
   fillSeasons(); paintSel(); fillRMonths();
   await loadBase(); await loadMonths(); render();
 }
