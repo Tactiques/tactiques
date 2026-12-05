@@ -41,6 +41,7 @@
 
 <div id="login" class="card" style="max-width:420px;margin:40px auto">
   <h1>تسجيل الدخول</h1>
+  <div id="introLogin"></div>
   <input id="email" placeholder="البريد الإلكتروني" autocomplete="username">
   <input id="pass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
   <button onclick="login()" style="width:100%">دخول</button>
@@ -832,6 +833,19 @@ async function recordVisitAndHome(){
   try { await sb('POST', '/rest/v1/student_visits', { student_id: ME.student_id, day: todayCasa() }, 'resolution=ignore-duplicates,return=minimal'); } catch(e) {}
   await loadStudentHome();
 }
+// فيديو تعريفي بالمؤسسة: ضع رابط YouTube هنا (فارغ = لا يظهر)
+const INTRO_VIDEO_URL = '';
+function introVideoHtml(){
+  const url = INTRO_VIDEO_URL.trim();
+  if (!url) return '';
+  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
+  const body = m
+    ? `<iframe src="https://www.youtube.com/embed/${m[1]}" style="width:100%;height:220px;border:0;border-radius:12px" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+    : `<a href="${safeUrl(url)}" target="_blank" rel="noopener">▶ فتح الفيديو التعريفي</a>`;
+  return `<div class="card" style="padding:12px;margin:10px 0"><b>🎬 تعرّف على مؤسستنا</b><div style="margin-top:8px">${body}</div></div>`;
+}
+document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('introLogin'); if (el) el.innerHTML = introVideoHtml(); });
+
 async function loadStudentHome(){
   const visits = await sb('GET', `/rest/v1/student_visits?select=day&student_id=eq.${ME.student_id}&order=day.desc&limit=60`);
   const days = new Set(visits.map(v => v.day));
@@ -847,6 +861,7 @@ async function loadStudentHome(){
   const todays = qs.filter(q => !done.has(q.id)).slice(0, 3);
   todays.forEach(q => QUIZ_Q[q.id] = q);
   $('sHome').innerHTML = `
+    ${introVideoHtml()}
     <div class="card" style="text-align:center">
       ${missed ? '<div style="font-size:18px;margin-bottom:6px">👋 اشتقنا إليك! مرحباً بعودتك</div>' : ''}
       <div style="font-size:48px">${smile}</div>
