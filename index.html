@@ -69,6 +69,21 @@
   #teacherApp button.alt,#studentApp button.alt{background:linear-gradient(135deg,#1565c0,#3d8bd6);box-shadow:0 3px 8px rgba(21,101,192,.25)}
   #teacherApp input:focus,#teacherApp select:focus,#teacherApp textarea:focus,#studentApp input:focus,#studentApp select:focus,#studentApp textarea:focus{outline:none;border-color:#e0a800;box-shadow:0 0 0 3px rgba(224,168,0,.25)}
   #teacherApp .note,#studentApp .note{color:#3d5a6b}
+  /* مظهر واتساب للأستاذ والتلميذ */
+  #teacherApp,#studentApp{background:#efeae2 !important}
+  #teacherApp header,#studentApp header{background:#008069;color:#fff;padding:12px 14px;margin:-12px -12px 12px;border-radius:0;display:flex;align-items:center;justify-content:space-between}
+  #teacherApp header h1,#studentApp header h1{color:#fff;text-shadow:none;font-size:22px}
+  #teacherApp header button,#studentApp header button{background:rgba(255,255,255,.18);box-shadow:none;color:#fff}
+  #teacherApp .card,#studentApp .card{background:#fff;border-radius:10px;box-shadow:0 1px 1px rgba(11,20,26,.13);padding-top:12px}
+  #teacherApp .card::before,#studentApp .card::before{display:none}
+  #teacherApp button,#studentApp button{background:#00a884;box-shadow:none;border-radius:20px}
+  #teacherApp button.alt,#studentApp button.alt{background:#fff;color:#00a884;border:1px solid #00a884;box-shadow:none}
+  #teacherApp input:focus,#teacherApp select:focus,#teacherApp textarea:focus,#studentApp input:focus,#studentApp select:focus,#studentApp textarea:focus{border-color:#00a884;box-shadow:none}
+  #teacherApp .note,#studentApp .note{color:#667781}
+  #studentApp .row button,#teacherApp .row button{border-radius:20px}
+  /* فقاعات الرسائل: الخاصة بك خضراء والطرف الآخر أبيض */
+  #teacherApp [style*="#e0f2fe"],#studentApp [style*="#e0f2fe"]{background:#d9fdd3 !important}
+  #teacherApp [style*="#f1f5f9"],#studentApp [style*="#f1f5f9"]{background:#fff !important}
 </style>
 </head>
 <body>
