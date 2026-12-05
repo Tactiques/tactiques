@@ -183,9 +183,6 @@
   .lockup img{filter:none !important}
   /* أزرار تحديد الكل محايدة */
   button.neutral{background:#546e7a !important;color:#fff !important}
-  /* شارات الحالة الملونة في الجدول */
-  .cell.ok{background:#dcfce7 !important;color:#166534 !important;border:1px solid #86efac !important;font-weight:700}
-  .cell.no{background:#fde8e8 !important;color:#9b4a4a !important;border:1px solid #f1b5b5 !important;opacity:.85;font-weight:600}
 </style>
 </head>
 <body>
@@ -458,7 +455,7 @@ function render(){
     <td class="name">${esc(s.name)}</td><td>${esc(x.subject)}</td>
     ${ms.map(m => {
       const on = SM.get(s.id + '|' + x.id + '|' + m) === true;
-      return `<td><button class="cell ${on ? 'ok' : 'no'}" onclick="flip(${s.id},${x.id},'${m}')">${on ? 'مؤدى' : 'غير مؤدى'}</button></td>`;
+      return `<td><button class="cell ${on ? 'ok' : 'no'}" onclick="flip(${s.id},${x.id},'${m}')">${on ? '✓' : '✗'}</button></td>`;
     }).join('')}
   </tr>`).join('') || '<tr><td colspan="14" class="note">لا توجد نتائج</td></tr>';
   $('amsg').textContent = '';
