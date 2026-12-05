@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#c8461a">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tactiques">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -658,7 +658,7 @@ function localizeTeacher(){
 // خلفية سوداء لكامل الصفحة ولشريط الهاتف للأستاذ والتلميذ
 function setDarkChrome(on){
   document.body.style.background = on ? "#000" : "";
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = on ? "#000000" : "#c8461a";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "#000000";
 }
 async function startTeacher(me){
   setDarkChrome(true);
