@@ -178,6 +178,9 @@
   .lockup .wm{min-width:0;white-space:nowrap}
   .lockup .wm1{font-size:clamp(26px,8vw,46px) !important}
   .lockup .wm2{font-size:clamp(28px,8.6vw,50px) !important}
+  /* الخلفية نفس سواد الشعار حتى لا يظهر إطار حوله */
+  #teacherApp,#studentApp{background:#000 !important}
+  .lockup img{filter:none !important}
 </style>
 </head>
 <body>
@@ -742,8 +745,8 @@ function buildBNav(id, items){
   n.innerHTML = items.map(([ic, label, js]) => `<button class="bnav-i" onclick="${js}"><span class="bi">${ic}</span>${label}</button>`).join('');
 }
 function setDarkChrome(on){
-  document.body.style.background = on ? "#050505" : "";
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "#050505";
+  document.body.style.background = on ? "#000" : "";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "#000000";
 }
 async function startTeacher(me){
   setDarkChrome(true);
