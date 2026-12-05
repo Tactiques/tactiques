@@ -54,6 +54,7 @@
     <button id="tabB" class="alt" onclick="showTab('b')">التسجيل</button>
     <button id="tabC" class="alt" onclick="showTab('c')">الحسابات</button>
     <button id="tabD" class="alt" onclick="showTab('d')">الامتحانات</button>
+    <button id="tabE" class="alt" onclick="showTab('e')">الدردشات</button>
   </div>
   <div id="secA">
   <header>
@@ -148,6 +149,13 @@
       <div id="anMsg" class="msg"></div>
     </div>
   </div>
+  <div id="secE" style="display:none">
+    <div class="card">
+      <b>دردشات المجموعات</b>
+      <div class="note">الدردشة مغلقة افتراضياً. يفتحها ويغلقها الأستاذ أو المسؤول، ويطّلع عليها المسؤول في كل وقت.</div>
+      <div id="mChats" style="margin-top:8px"></div>
+    </div>
+  </div>
 </div>
 
 <div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
@@ -169,6 +177,7 @@
   <div class="row" style="margin:10px 0;flex-wrap:wrap"><button id="stA" onclick="showSTab('l')">دروسي</button><button id="stN" class="alt" onclick="showSTab('n')">إعلانات</button><button id="stE" class="alt" onclick="showSTab('e')">امتحانات</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
   <div id="sList"></div>
   <div id="sChat" style="display:none">
+    <div id="sGcBox"></div>
     <div id="sHw"></div>
     <div class="card">
       <select id="cTeacher" onchange="loadThread()"><option value="">اختر المادة والأستاذ</option></select>
@@ -333,6 +342,9 @@ function showTab(t){
   $('secB').style.display = t === 'b' ? '' : 'none';
   $('secC').style.display = t === 'c' ? '' : 'none';
   $('secD').style.display = t === 'd' ? '' : 'none';
+  $('secE').style.display = t === 'e' ? '' : 'none';
+  $('tabE').className = t === 'e' ? '' : 'alt';
+  if (t === 'e') loadManagerChats();
   $('tabD').className = t === 'd' ? '' : 'alt';
   $('tabA').className = t === 'a' ? '' : 'alt';
   $('tabB').className = t === 'b' ? '' : 'alt';
@@ -555,7 +567,10 @@ const FR_TO_AR = [
   ['Bonne réponse : choix 2','الإجابة الصحيحة : الاختيار 2'], ['Bonne réponse : choix 3','الإجابة الصحيحة : الاختيار 3'],
   ['Bonne réponse : choix 4','الإجابة الصحيحة : الاختيار 4'], ['Ajouter la question','إضافة السؤال'],
   ['Choix 1','الاختيار 1'], ['Choix 2','الاختيار 2'], ['Choix 3','الاختيار 3'], ['Choix 4','الاختيار 4'],
-  ['Saisissez le titre de la leçon','أدخل عنوان الدرس'], ['Mathématiques','الرياضيات'], ['Physique-Chimie','الفيزياء والكيمياء'],
+  ['Saisissez le titre de la leçon','أدخل عنوان الدرس'],
+  ['Discussion de groupe','دردشة المجموعة'], ['Chat ouvert','الدردشة مفتوحة'], ['Chat fermé','الدردشة مغلقة'],
+  ['Ouvrir le chat','فتح الدردشة'], ['Fermer le chat','إغلاق الدردشة'], ['Écrivez un message au groupe','اكتب رسالة للمجموعة'],
+  ['Professeur','الأستاذ'], ['Responsable','المسؤول'], ['Mathématiques','الرياضيات'], ['Physique-Chimie','الفيزياء والكيمياء'],
   ['SVT','علوم الحياة والأرض'], ['Anglais','الإنجليزية'], ['Arabe','العربية'], ['Français','الفرنسية'],
   ['Histoire-Géographie','التاريخ والجغرافيا'], ['Traduction','الترجمة'], ['Sciences industrielles','العلوم الصناعية'],
   ['Novembre','نونبر'], ['Décembre','دجنبر'], ['Janvier','يناير'], ['Février','فبراير'], ['Mars','مارس'], ['Avril','أبريل'], ['Mai','ماي'], ['Juin','يونيو']
@@ -641,9 +656,11 @@ async function loadTeacher(){
         <select id="qza_${g.id}" style="margin-top:6px"><option value="0">Bonne réponse : choix 1</option><option value="1">Bonne réponse : choix 2</option><option value="2">Bonne réponse : choix 3</option><option value="3">Bonne réponse : choix 4</option></select>
         <button onclick="addQuiz(${g.id})" style="margin-top:6px">Ajouter la question</button>
       </div>
+      <div id="gc_${g.id}" style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px"></div>
       <div class="note" style="margin-top:8px">${mine.length ? 'Leçons de ce mois : ' + mine.map(l => `<span class="udata">${esc(l.title)}</span>`).join(' · ') : ''}</div>
     </div>`;
   }).join('');
+  await Promise.all(gs.map(g => gcRedraw(g.id, 'teacher')));
   localizeTeacher();
 }
 async function tSave(gsid){
@@ -660,6 +677,72 @@ async function tSave(gsid){
     $('tMsg').textContent = 'Leçon envoyée aux élèves';
     await loadTeacher();
   } catch(e) { $('tMsg').textContent = 'Erreur : ' + e.message; }
+}
+
+// ---------- الدردشة الجماعية لكل مجموعة ----------
+const GC_L = {
+  teacher: { title: 'Discussion de groupe', on: 'Chat ouvert', off: 'Chat fermé', openBtn: 'Ouvrir le chat', closeBtn: 'Fermer le chat', ph: 'Écrivez un message au groupe', send: 'Envoyer', none: 'Aucun message pour le moment', prof: 'Professeur', mgr: 'Responsable', me: 'Vous' },
+  manager: { title: 'دردشة المجموعة', on: 'الدردشة مفتوحة', off: 'الدردشة مغلقة', openBtn: 'فتح الدردشة', closeBtn: 'إغلاق الدردشة', ph: 'اكتب رسالة للمجموعة', send: 'إرسال', none: 'لا توجد رسائل بعد', prof: 'الأستاذ', mgr: 'المسؤول', me: 'أنت' },
+  student: { title: 'دردشة المجموعة', on: 'الدردشة مفتوحة', off: 'الدردشة مغلقة', ph: 'اكتب رسالتك', send: 'إرسال', none: 'لا توجد رسائل بعد', prof: 'الأستاذ', mgr: 'المسؤول', me: 'أنت' }
+};
+const GC_BOX = { teacher: g => 'gc_' + g, manager: () => 'mChatBox', student: g => 'sGc_' + g };
+async function gcFetch(gsid){
+  const chat = (await sb('GET', `/rest/v1/group_chats?select=is_open&group_subject_id=eq.${gsid}`))[0];
+  const isOpen = !!(chat && chat.is_open);
+  const msgs = chat ? await sb('GET', `/rest/v1/group_chat_messages?select=sender_role,sender_id,body,created_at&group_subject_id=eq.${gsid}&order=created_at.asc&limit=300`) : [];
+  return { isOpen, msgs };
+}
+async function gcHtml(gsid, role){
+  const L = GC_L[role];
+  const { isOpen, msgs } = await gcFetch(gsid);
+  const sids = [...new Set(msgs.filter(m => m.sender_role === 'student').map(m => m.sender_id))];
+  const names = {};
+  if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[String(s.id)] = s.name);
+  const list = msgs.map(m => {
+    const mineMsg = role === 'student' ? (m.sender_role === 'student' && m.sender_id === String(ME.student_id)) : m.sender_role === role;
+    const who = m.sender_role === 'student' ? (names[m.sender_id] || '?') : (m.sender_role === 'teacher' ? L.prof : L.mgr);
+    return `<div style="background:${mineMsg ? '#e0f2fe' : '#f1f5f9'};border-radius:10px;padding:8px;margin:6px 0"><span class="note">${esc(mineMsg ? L.me : who)} · ${esc(new Date(m.created_at).toLocaleString())}</span><div style="white-space:pre-wrap">${esc(m.body)}</div></div>`;
+  }).join('') || `<div class="note">${L.none}</div>`;
+  const toggle = role === 'student' ? '' : `<button class="alt" onclick="gcToggle(${gsid}, '${role}')">${isOpen ? L.closeBtn : L.openBtn}</button>`;
+  const box = (role !== 'student' || isOpen) ? `<textarea id="gcin_${gsid}" rows="2" placeholder="${L.ph}" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea><button onclick="gcSend(${gsid}, '${role}')" style="margin-top:6px">${L.send}</button>` : '';
+  return `<b>💬 ${L.title}</b> <span class="note">${isOpen ? L.on : L.off}</span>
+    <div class="row" style="margin-top:6px">${toggle}</div>
+    <div style="max-height:320px;overflow:auto;margin-top:8px">${list}</div>${box}<div id="gcmsg_${gsid}" class="msg"></div>`;
+}
+async function gcRedraw(gsid, role){ const el = $(GC_BOX[role](gsid)); if (el) el.innerHTML = await gcHtml(gsid, role); }
+async function gcToggle(gsid, role){
+  const cur = await gcFetch(gsid);
+  try {
+    await sb('POST', '/rest/v1/group_chats?on_conflict=group_subject_id', { group_subject_id: gsid, is_open: !cur.isOpen, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  } catch(e) { const m = $('gcmsg_' + gsid); if (m) m.textContent = 'تعذر التغيير: ' + e.message; return; }
+  await gcRedraw(gsid, role);
+}
+async function gcSend(gsid, role){
+  const el = $('gcin_' + gsid); const body = el.value.trim(); if (!body) return;
+  const sender_id = role === 'teacher' ? ME.teacher_id : role === 'student' ? String(ME.student_id) : String(ME.uid);
+  try {
+    await sb('POST', '/rest/v1/group_chat_messages', { group_subject_id: gsid, sender_role: role, sender_id, body }, 'return=minimal');
+  } catch(e) { const m = $('gcmsg_' + gsid); if (m) m.textContent = 'تعذر الإرسال: ' + e.message; return; }
+  await gcRedraw(gsid, role);
+}
+async function loadManagerChats(){
+  const gs = await sb('GET', '/rest/v1/group_subjects?select=id,subject,teacher_id,track_id&order=teacher_id.asc,id.asc&limit=500');
+  const tracks = await sb('GET', '/rest/v1/tracks?select=id,name,level');
+  const opts = gs.map(g => { const tr = tracks.find(t => t.id === g.track_id); return `<option value="${g.id}">${esc(g.teacher_id)} · ${esc(g.subject)} · ${esc(tr ? (tr.level === tr.name ? tr.name : tr.level + ' ' + tr.name) : '')}</option>`; }).join('');
+  $('mChats').innerHTML = `<select id="mSel" onchange="gcRedraw(Number(this.value),'manager')">${opts}</select><div id="mChatBox" class="card" style="margin-top:10px"></div>`;
+  if (gs.length) await gcRedraw(gs[0].id, 'manager');
+}
+async function loadStudentGroupChats(){
+  const box = $('sGcBox');
+  const rows = await sb('GET', `/rest/v1/subject_months?select=group_subject_id&student_id=eq.${ME.student_id}&month=eq.${todayCasa().slice(0, 7)}`);
+  const ids = [...new Set(rows.map(r => r.group_subject_id))];
+  box.innerHTML = '';
+  if (!ids.length) return;
+  const opened = [];
+  for (const id of ids) { if ((await gcFetch(id)).isOpen) opened.push(id); }
+  if (!opened.length) { box.innerHTML = '<div class="card"><b>💬 دردشة المجموعة</b><div class="note">الدردشة مغلقة حالياً، ستُفتح عند الحاجة</div></div>'; return; }
+  box.innerHTML = opened.map(id => `<div class="card" id="sGc_${id}"></div>`).join('');
+  for (const id of opened) await gcRedraw(id, 'student');
 }
 
 // ---------- التلميذ ----------
@@ -694,7 +777,7 @@ function showSTab(t){
   ['sList', 'sHome', 'sAnn', 'sExams', 'sChat'].forEach(id => $(id).style.display = 'none');
   (map[t] || []).forEach(id => $(id).style.display = '');
   [['stA', 'l'], ['stN', 'n'], ['stE', 'e'], ['stB', 'c']].forEach(([b, k]) => $(b).className = k === t ? '' : 'alt');
-  if (t === 'c') { markSeen('student'); loadChatTargets(); loadStudentHw(); refreshStudentBadge(); }
+  if (t === 'c') { markSeen('student'); loadChatTargets(); loadStudentHw(); refreshStudentBadge(); loadStudentGroupChats(); }
 }
 let CHAT_TARGETS = [];
 async function loadChatTargets(){
