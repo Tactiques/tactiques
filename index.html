@@ -161,7 +161,7 @@
 </div>
 
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
-  <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
+  <header><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
   <div id="sAnn"></div>
   <div id="sHome"></div>
@@ -667,6 +667,10 @@ async function startStudent(me){
   ME = me;
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('teacherApp').style.display = 'none';
   $('studentApp').style.display = '';
+  try {
+    const sn = await sb('GET', '/rest/v1/students?select=name&id=eq.' + me.student_id);
+    if (sn[0] && sn[0].name) $('sName').textContent = sn[0].name;
+  } catch(e) {}
   const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
   if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
   $('stA').parentElement.style.display = ''; showSTab('l');
