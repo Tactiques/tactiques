@@ -181,6 +181,11 @@
   /* الخلفية نفس سواد الشعار حتى لا يظهر إطار حوله */
   #teacherApp,#studentApp{background:#000 !important}
   .lockup img{filter:none !important}
+  /* أزرار تحديد الكل محايدة */
+  button.neutral{background:#546e7a !important;color:#fff !important}
+  /* شارات الحالة الملونة في الجدول */
+  .cell.ok{background:#dcfce7 !important;color:#166534 !important;border:1px solid #86efac !important;font-weight:700}
+  .cell.no{background:#fde8e8 !important;color:#9b4a4a !important;border:1px solid #f1b5b5 !important;opacity:.85;font-weight:600}
 </style>
 </head>
 <body>
@@ -217,8 +222,8 @@
       <select id="season" onchange="onSeason(this.value)"></select>
     </div>
     <div class="row" style="margin-top:8px">
-      <button onclick="bulk(true)">تحديد الكل مؤدى</button>
-      <button class="alt" onclick="bulk(false)">إلغاء الكل</button>
+      <button class="neutral" onclick="bulk(true)">تحديد الكل مؤدى</button>
+      <button class="neutral" onclick="bulk(false)">إلغاء الكل</button>
     </div>
     <p class="note">اضغط على أي خانة لتبديلها: <b style="color:var(--ok)">✓ مؤدية</b>، <b style="color:var(--no)">✗ غير مؤدية</b>.</p>
     <div id="amsg" class="msg"></div>
@@ -320,7 +325,7 @@
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
   <div class="lockup"><img src="logo-emblem.png" alt="Tactiques formation"><span class="vline"></span><div class="wm"><span class="wm1">Tactiques</span><span class="wm2">formation</span></div></div>
   <header><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
-  <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
+  <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p><div id="sLockedDetail"></div></div>
   <div id="sAnn"></div>
   <div id="sHome"></div>
   <div id="sExams"></div>
@@ -453,7 +458,7 @@ function render(){
     <td class="name">${esc(s.name)}</td><td>${esc(x.subject)}</td>
     ${ms.map(m => {
       const on = SM.get(s.id + '|' + x.id + '|' + m) === true;
-      return `<td><button class="cell ${on ? 'ok' : 'no'}" onclick="flip(${s.id},${x.id},'${m}')">${on ? '✓' : '✗'}</button></td>`;
+      return `<td><button class="cell ${on ? 'ok' : 'no'}" onclick="flip(${s.id},${x.id},'${m}')">${on ? 'مؤدى' : 'غير مؤدى'}</button></td>`;
     }).join('')}
   </tr>`).join('') || '<tr><td colspan="14" class="note">لا توجد نتائج</td></tr>';
   $('amsg').textContent = '';
@@ -738,6 +743,16 @@ function localizeTeacher(){
 }
 
 // خلفية سوداء لكامل الصفحة ولشريط الهاتف للأستاذ والتلميذ
+// رقم واتساب الإدارة بصيغة دولية بدون + (مثال: 2126XXXXXXXX). فارغ = لا يظهر الزر
+const ADMIN_WHATSAPP = '';
+async function loadLockDetail(){
+  const month = todayCasa().slice(0, 7);
+  const rows = await sb('GET', `/rest/v1/subject_months?select=group_subjects(subject)&student_id=eq.${ME.student_id}&month=eq.${month}&active=eq.false`);
+  const subs = [...new Set(rows.map(r => r.group_subjects && r.group_subjects.subject).filter(Boolean))];
+  const msg = encodeURIComponent('السلام عليكم، أريد تسوية أداء شهر ' + monthLabel(month));
+  const wa = ADMIN_WHATSAPP ? `<p><a href="https://wa.me/${ADMIN_WHATSAPP}?text=${msg}" target="_blank" rel="noopener" style="display:inline-block;background:#1f4e83;color:#fff;padding:10px 14px;border-radius:12px;text-decoration:none">💬 تواصل مع الإدارة عبر واتساب</a></p>` : '';
+  $('sLockedDetail').innerHTML = `<p><b>المواد غير المؤدّاة هذا الشهر:</b> ${subs.length ? subs.map(x => esc(SUBJ_FR[x] || x)).join('، ') : '—'}</p>${wa}`;
+}
 // قائمة سفلية ثابتة للأستاذ والتلميذ
 function buildBNav(id, items){
   let n = document.getElementById(id + '_bnav');
@@ -921,7 +936,7 @@ async function startStudent(me){
     if (sn[0] && sn[0].name) $('sName').textContent = sn[0].name;
   } catch(e) {}
   const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
-  if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
+  if (locked) { loadLockDetail(); $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
   $('stA').parentElement.style.display = ''; showSTab('l');
   recordVisitAndHome(); refreshStudentBadge(); setInterval(refreshStudentBadge, 60000); loadExamsForStudent(); loadAnnouncements();
   const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
@@ -985,7 +1000,7 @@ async function loadThread(){
   const c = selTarget(); $('cMsg').textContent = '';
   if (!c) { $('cThread').innerHTML = ''; return; }
   const rows = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,attachment_path,created_at&student_id=eq.${ME.student_id}&teacher_id=eq.${encodeURIComponent(c.teacher)}&order=created_at.asc&limit=200`);
-  $('cThread').innerHTML = rows.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
+  $('cThread').innerHTML = rows.map(m => `<div class="card" style="${m.kind === 'homework' ? 'border:2px solid #e0a800;' : ''}background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
       <span class="note">${m.from_role === 'student' ? 'أنت' : 'الأستاذ'}${m.kind === 'homework' ? ' · واجب' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
       <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
       ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}
@@ -1040,7 +1055,7 @@ async function openChat(sid){
   $('tChatBox').innerHTML = `<div class="card">
       <div class="row"><b class="udata">${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">Fermer</button></div>
       <div style="margin-top:10px;max-height:420px;overflow:auto">
-        ${msgs.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
+        ${msgs.map(m => `<div class="card" style="${m.kind === 'homework' ? 'border:2px solid #e0a800;' : ''}background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
           <span class="note">${m.from_role === 'student' ? 'Élève' : 'Vous'}${m.kind === 'homework' ? ' · Devoir' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
           <div class="udata" style="white-space:pre-wrap">${esc(m.body || '')}</div>
           ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 Ouvrir le lien</a>` : ''}
