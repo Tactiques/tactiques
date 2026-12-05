@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Tactiques">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Reem+Kufi:wght@600;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -84,11 +84,14 @@
   /* فقاعات الرسائل: الخاصة بك خضراء والطرف الآخر أبيض */
   #teacherApp [style*="#e0f2fe"],#studentApp [style*="#e0f2fe"]{background:#d9fdd3 !important}
   #teacherApp [style*="#f1f5f9"],#studentApp [style*="#f1f5f9"]{background:#fff !important}
+  /* توقيع العلامة أعلى الصفحات */
+  .brand{font-family:'Dancing Script','Pacifico',cursive;font-size:38px;font-weight:700;color:#008069;text-align:center;line-height:1.1;margin:6px 0 10px;direction:ltr;text-shadow:0 2px 0 rgba(255,255,255,.7)}
 </style>
 </head>
 <body>
 
 <div id="login" class="card" style="max-width:420px;margin:40px auto">
+<div class="brand">Tactiques formation</div>
   <h1>تسجيل الدخول</h1>
   <div id="introLogin"></div>
   <input id="email" placeholder="البريد الإلكتروني" autocomplete="username">
@@ -98,6 +101,7 @@
 </div>
 
 <div id="app" style="display:none">
+<div class="brand">Tactiques formation</div>
   <div class="row" style="margin-bottom:10px">
     <button id="tabA" onclick="showTab('a')">الأداء</button>
     <button id="tabB" class="alt" onclick="showTab('b')">التسجيل</button>
@@ -208,6 +212,7 @@
 </div>
 
 <div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
+<div class="brand">Tactiques formation</div>
   <header><h1>Mes cours</h1><button class="alt" onclick="logout()">Déconnexion</button></header>
   <div class="card">
     <select id="tMonth" onchange="TMONTH=this.value;loadTeacher()"></select>
@@ -218,6 +223,7 @@
 </div>
 
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
+<div class="brand">Tactiques formation</div>
   <header><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
   <div id="sAnn"></div>
