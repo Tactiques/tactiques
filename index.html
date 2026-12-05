@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#262624">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tactiques">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -87,19 +87,19 @@
   /* توقيع العلامة أعلى الصفحات */
   .brand{font-family:'Dancing Script','Pacifico',cursive;font-size:38px;font-weight:700;color:#008069;text-align:center;line-height:1.1;margin:6px 0 10px;direction:ltr;text-shadow:0 2px 0 rgba(255,255,255,.7)}
   /* الوضع الداكن: خلفية سوداء وكتابة بيضاء للأستاذ والتلميذ */
-  #teacherApp,#studentApp{background:#000 !important;color:#fff}
-  #teacherApp header,#studentApp header{background:#111b21}
-  #teacherApp .card,#studentApp .card{background:#1f2c33;color:#fff;box-shadow:none;border:1px solid #2a3942}
-  #teacherApp input,#teacherApp select,#teacherApp textarea,#studentApp input,#studentApp select,#studentApp textarea{background:#2a3942;color:#fff;border:1px solid #3b4a54}
-  #teacherApp option,#studentApp option{background:#2a3942;color:#fff}
+  #teacherApp,#studentApp{background:#262624 !important;color:#fff}
+  #teacherApp header,#studentApp header{background:#1f1e1d}
+  #teacherApp .card,#studentApp .card{background:#30302d;color:#fff;box-shadow:none;border:1px solid #3d3d3a}
+  #teacherApp input,#teacherApp select,#teacherApp textarea,#studentApp input,#studentApp select,#studentApp textarea{background:#3a3a37;color:#fff;border:1px solid #4a4a46}
+  #teacherApp option,#studentApp option{background:#3a3a37;color:#fff}
   #teacherApp input::placeholder,#teacherApp textarea::placeholder,#studentApp input::placeholder,#studentApp textarea::placeholder{color:#8696a0}
   #teacherApp .note,#studentApp .note{color:#8696a0}
   #teacherApp h1,#studentApp h1,#teacherApp h2,#studentApp h2,#teacherApp b,#studentApp b{color:#fff}
   #teacherApp .brand,#studentApp .brand{color:#00a884;text-shadow:none}
-  #teacherApp button.alt,#studentApp button.alt{background:#1f2c33;color:#00a884;border:1px solid #00a884}
+  #teacherApp button.alt,#studentApp button.alt{background:#30302d;color:#00a884;border:1px solid #00a884}
   #teacherApp [style*="#e0f2fe"],#studentApp [style*="#e0f2fe"]{background:#005c4b !important;color:#fff}
-  #teacherApp [style*="#f1f5f9"],#studentApp [style*="#f1f5f9"]{background:#202c33 !important;color:#fff}
-  #teacherApp div[style*="border-top"],#studentApp div[style*="border-top"]{border-color:#2a3942 !important}
+  #teacherApp [style*="#f1f5f9"],#studentApp [style*="#f1f5f9"]{background:#3a3a37 !important;color:#fff}
+  #teacherApp div[style*="border-top"],#studentApp div[style*="border-top"]{border-color:#3d3d3a !important}
 </style>
 </head>
 <body>
@@ -657,8 +657,8 @@ function localizeTeacher(){
 
 // خلفية سوداء لكامل الصفحة ولشريط الهاتف للأستاذ والتلميذ
 function setDarkChrome(on){
-  document.body.style.background = on ? "#000" : "";
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "#000000";
+  document.body.style.background = on ? "#262624" : "";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "#262624";
 }
 async function startTeacher(me){
   setDarkChrome(true);
