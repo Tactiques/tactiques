@@ -920,8 +920,8 @@ async function loadExamsForStudent(){
     const tr = await sb('GET', `/rest/v1/tracks?select=level&id=eq.${track}`);
     const level = tr[0] && tr[0].level;
     const kind = level === '2Bac' ? 'وطني' : level === '1Bac' ? 'جهوي' : null;
-    const title = kind === 'وطني' ? 'امتحانات وطنية' : kind === 'جهوي' ? 'امتحانات جهوية' : 'الامتحانات';
-    const links = kind ? await sb('GET', `/rest/v1/announcements?select=title,source_url,published_at&category=eq.${encodeURIComponent(title)}&published_at=gte.2026-12-01&order=published_at.desc`) : [];
+    const title = kind === 'وطني' ? 'امتحانات وطنية' : kind === 'جهوي' ? 'امتحانات جهوية' : level === 'TC' ? 'فروض TC' : 'الامتحانات';
+    const links = (kind || level === 'TC') ? await sb('GET', `/rest/v1/announcements?select=title,source_url,published_at&category=eq.${encodeURIComponent(title)}&published_at=gte.2026-12-01&order=published_at.desc`) : [];
     const sm = await sb('GET', `/rest/v1/subject_months?select=group_subject_id&student_id=eq.${ME.student_id}&month=eq.${currentMonthKey()}`);
     const ids = [...new Set(sm.map(r => r.group_subject_id))];
     let papers = [];
