@@ -127,6 +127,18 @@
       <div id="exMsg" class="msg"></div>
     </div>
     <div class="card"><b>الامتحانات المرفوعة</b><div id="exList" class="note" style="margin-top:6px"></div></div>
+    <div class="card">
+      <b>نشر إعلان (مدارس عليا وكليات)</b>
+      <input id="anTitle" placeholder="عنوان الإعلان" style="margin-top:8px">
+      <textarea id="anSummary" rows="2" placeholder="ملخص قصير بكلامك" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
+      <input id="anUrl" placeholder="رابط المصدر (https://...)" style="margin-top:6px">
+      <div class="row" style="margin-top:6px">
+        <select id="anCat"><option value="مدارس عليا">مدارس عليا</option><option value="كليات">كليات</option><option value="عام">عام</option></select>
+        <input id="anDate" type="date">
+      </div>
+      <button onclick="addAnnouncement()" style="margin-top:8px">نشر الإعلان</button>
+      <div id="anMsg" class="msg"></div>
+    </div>
   </div>
 </div>
 
@@ -143,6 +155,7 @@
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
   <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
+  <div id="sAnn"></div>
   <div id="sHome"></div>
   <div id="sExams"></div>
   <div class="row" style="margin:10px 0"><button id="stA" onclick="showSTab('l')">الدروس</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
@@ -318,7 +331,7 @@ function showTab(t){
   $('tabC').className = t === 'c' ? '' : 'alt';
   if (t === 'b') { loadMonths(); }
   if (t === 'c') { loadAccounts(); }
-  if (t === 'd') { fillExamForm(); loadExamList(); }
+  if (t === 'd') { fillExamForm(); loadExamList(); $('anDate').value = todayCasa(); }
 }
 
 // ---------- الحسابات (للمدير والمسير) ----------
@@ -609,7 +622,7 @@ async function startStudent(me){
   const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
   if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
   $('stA').parentElement.style.display = ''; showSTab('l');
-  recordVisitAndHome(); refreshStudentBadge(); setInterval(refreshStudentBadge, 60000); loadExamsForStudent();
+  recordVisitAndHome(); refreshStudentBadge(); setInterval(refreshStudentBadge, 60000); loadExamsForStudent(); loadAnnouncements();
   const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
   if (!rows.length) { $('sList').innerHTML = '<div class="card">لا توجد دروس بعد</div>'; return; }
   const byMonth = {};
@@ -628,6 +641,7 @@ function showSTab(t){
   $('sList').style.display = t === 'l' ? '' : 'none';
   $('sHome').style.display = t === 'l' ? '' : 'none';
   $('sExams').style.display = t === 'l' ? '' : 'none';
+  $('sAnn').style.display = t === 'l' ? '' : 'none';
   $('sChat').style.display = t === 'c' ? '' : 'none';
   $('stA').className = t === 'l' ? '' : 'alt';
   $('stB').className = t === 'c' ? '' : 'alt';
@@ -920,6 +934,31 @@ async function loadExamsForStudent(){
         ${bySub[s].map(p => `<div><button class="alt" onclick="openExam('${p.file_path}')" style="margin:3px 0">📄 ${p.year} · ${esc(p.kind)} · ${esc(p.session)}</button></div>`).join('')}
       </div>`).join('') + '</div>';
   } catch(e) { $('sExams').innerHTML = ''; }
+}
+
+
+// ---------- الإعلانات ----------
+async function loadAnnouncements(){
+  try {
+    const rows = await sb('GET', '/rest/v1/announcements?select=id,title,summary,source_url,category,published_at&order=published_at.desc,id.desc&limit=30');
+    $('sAnn').innerHTML = rows.length ? '<div class="card"><b>📢 إعلانات المدارس العليا والكليات</b>' + rows.map(a => `
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0">
+        <b>${esc(a.title)}</b> <span class="note">${esc(a.category)} · ${esc(a.published_at)}</span>
+        ${a.summary ? `<div class="note">${esc(a.summary)}</div>` : ''}
+        ${safeUrl(a.source_url) ? `<a href="${safeUrl(a.source_url)}" target="_blank" rel="noopener">🔗 فتح الإعلان</a>` : ''}
+      </div>`).join('') + '</div>' : '';
+  } catch(e) { $('sAnn').innerHTML = ''; }
+}
+async function addAnnouncement(){
+  const title = $('anTitle').value.trim();
+  const url = $('anUrl').value.trim();
+  if (!title) { $('anMsg').textContent = 'اكتب عنوان الإعلان'; return; }
+  if (url && !/^https?:\/\//i.test(url)) { $('anMsg').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
+  try {
+    await sb('POST', '/rest/v1/announcements', { title, summary: $('anSummary').value.trim() || null, source_url: url || null, category: $('anCat').value, published_at: $('anDate').value || todayCasa() }, 'return=minimal');
+    $('anTitle').value = ''; $('anSummary').value = ''; $('anUrl').value = '';
+    $('anMsg').textContent = 'تم نشر الإعلان';
+  } catch(e) { $('anMsg').textContent = 'خطأ: ' + e.message; }
 }
 
 if (TOKEN) start();
