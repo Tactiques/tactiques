@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#c8461a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tactiques">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -49,7 +52,10 @@
       url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='%23c8461a' stroke-opacity='.10' stroke-width='1.5'%3E%3Cpath d='M24 2L30 18L46 24L30 30L24 46L18 30L2 24L18 18Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E"),
       linear-gradient(180deg,#fff6e6 0%,#eef8ff 100%);
   }
-  #teacherApp h1,#studentApp h1{font-weight:800;letter-spacing:.3px;text-shadow:0 2px 0 #f5d88a}
+  #teacherApp,#studentApp{font-family:'Cairo',Tahoma,Arial,sans-serif;font-weight:400}
+  #teacherApp h1,#studentApp h1{font-family:'Reem Kufi','Cairo',sans-serif;font-weight:700;font-size:28px;letter-spacing:0;text-shadow:0 2px 0 #f5d88a}
+  #teacherApp h2,#studentApp h2,#teacherApp .card b,#studentApp .card b{font-family:'Reem Kufi','Cairo',sans-serif;font-weight:700}
+  #teacherApp button,#studentApp button{font-family:'Cairo',sans-serif;font-weight:600}
   #teacherApp .card,#studentApp .card{
     position:relative;overflow:hidden;background:#fff;border:none;border-radius:18px;
     box-shadow:0 6px 18px rgba(200,70,26,.14),0 0 0 1px #f3d9a4;padding-top:20px;
