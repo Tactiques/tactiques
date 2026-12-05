@@ -45,6 +45,7 @@
     <button id="tabA" onclick="showTab('a')">الأداء</button>
     <button id="tabB" class="alt" onclick="showTab('b')">التسجيل</button>
     <button id="tabC" class="alt" onclick="showTab('c')">الحسابات</button>
+    <button id="tabD" class="alt" onclick="showTab('d')">الامتحانات</button>
   </div>
   <div id="secA">
   <header>
@@ -107,6 +108,26 @@
     </div>
     <div id="aBody"></div>
   </div>
+  <div id="secD" style="display:none">
+    <div class="card">
+      <b>رفع امتحان جديد (PDF)</b>
+      <div class="row" style="margin-top:8px">
+        <select id="exYear"></select>
+        <select id="exKind"><option value="وطني">وطني (باكالوريا)</option><option value="جهوي">جهوي (1Bac)</option></select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select id="exSession"><option value="عادية">الدورة العادية</option><option value="استدراكية">الدورة الاستدراكية</option></select>
+        <select id="exTrack"></select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select id="exSubject"></select>
+      </div>
+      <input id="exFile" type="file" accept="application/pdf" style="margin-top:8px;width:100%">
+      <button onclick="uploadExam()" style="margin-top:8px">رفع الامتحان</button>
+      <div id="exMsg" class="msg"></div>
+    </div>
+    <div class="card"><b>الامتحانات المرفوعة</b><div id="exList" class="note" style="margin-top:6px"></div></div>
+  </div>
 </div>
 
 <div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
@@ -123,6 +144,7 @@
   <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
   <div id="sHome"></div>
+  <div id="sExams"></div>
   <div class="row" style="margin:10px 0"><button id="stA" onclick="showSTab('l')">الدروس</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
   <div id="sList"></div>
   <div id="sChat" style="display:none">
@@ -289,11 +311,14 @@ function showTab(t){
   $('secA').style.display = t === 'a' ? '' : 'none';
   $('secB').style.display = t === 'b' ? '' : 'none';
   $('secC').style.display = t === 'c' ? '' : 'none';
+  $('secD').style.display = t === 'd' ? '' : 'none';
+  $('tabD').className = t === 'd' ? '' : 'alt';
   $('tabA').className = t === 'a' ? '' : 'alt';
   $('tabB').className = t === 'b' ? '' : 'alt';
   $('tabC').className = t === 'c' ? '' : 'alt';
   if (t === 'b') { loadMonths(); }
   if (t === 'c') { loadAccounts(); }
+  if (t === 'd') { fillExamForm(); loadExamList(); }
 }
 
 // ---------- الحسابات (للمدير والمسير) ----------
@@ -584,7 +609,7 @@ async function startStudent(me){
   const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
   if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
   $('stA').parentElement.style.display = ''; showSTab('l');
-  recordVisitAndHome(); refreshStudentBadge(); setInterval(refreshStudentBadge, 60000);
+  recordVisitAndHome(); refreshStudentBadge(); setInterval(refreshStudentBadge, 60000); loadExamsForStudent();
   const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
   if (!rows.length) { $('sList').innerHTML = '<div class="card">لا توجد دروس بعد</div>'; return; }
   const byMonth = {};
@@ -601,6 +626,8 @@ async function startStudent(me){
 // ---------- المحادثة والواجبات: التلميذ ----------
 function showSTab(t){
   $('sList').style.display = t === 'l' ? '' : 'none';
+  $('sHome').style.display = t === 'l' ? '' : 'none';
+  $('sExams').style.display = t === 'l' ? '' : 'none';
   $('sChat').style.display = t === 'c' ? '' : 'none';
   $('stA').className = t === 'l' ? '' : 'alt';
   $('stB').className = t === 'c' ? '' : 'alt';
@@ -828,6 +855,71 @@ async function addQuiz(gsid){
 async function unreadTeacher(){
   const r = await sb('GET', `/rest/v1/messages?select=id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&from_role=eq.student&created_at=gt.${encodeURIComponent(seenAt('teacher'))}&limit=500`);
   document.title = (r.length ? '(' + r.length + ') ' : '') + 'دروسي';
+}
+
+
+// ---------- أرشيف الامتحانات ----------
+const SUBJECT_NAMES = () => [...new Set(SUBJ.map(s => s.subject))].sort();
+function fillExamForm(){
+  const y = new Date().getFullYear();
+  const years = []; for (let i = y; i >= 2020; i--) years.push(i);
+  $('exYear').innerHTML = years.map(v => `<option value="${v}">${v}</option>`).join('');
+  $('exTrack').innerHTML = TRACKS.map(t => `<option value="${t.id}">${esc(t.level)} ${esc(t.name)}</option>`).join('');
+  $('exSubject').innerHTML = SUBJECT_NAMES().map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+}
+async function uploadExam(){
+  const f = $('exFile').files[0];
+  if (!f) { $('exMsg').textContent = 'اختر ملف PDF'; return; }
+  if (f.size > 30 * 1024 * 1024) { $('exMsg').textContent = 'الملف أكبر من 30 MB'; return; }
+  const year = +$('exYear').value, kind = $('exKind').value, session = $('exSession').value;
+  const track = +$('exTrack').value, subject = $('exSubject').value;
+  const kc = kind === 'وطني' ? 'national' : 'regional', sc = session === 'عادية' ? 'normal' : 'makeup';
+  const path = `${year}/${kc}/${track}/${subject}-${sc}-${Date.now()}.pdf`;
+  $('exMsg').textContent = 'جاري الرفع...';
+  try {
+    const r = await fetch(`${SB_URL}/storage/v1/object/exam-papers/${path}`, {
+      method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/pdf' }, body: f });
+    if (!r.ok) throw new Error(await r.text());
+    await sb('POST', '/rest/v1/exam_papers', { year, kind, session, track_id: track, subject, title: f.name, file_path: path }, 'return=minimal');
+    $('exFile').value = '';
+    $('exMsg').textContent = 'تم رفع الامتحان';
+    loadExamList();
+  } catch(e) { $('exMsg').textContent = 'خطأ: ' + e.message; }
+}
+async function loadExamList(){
+  try {
+    const rows = await sb('GET', '/rest/v1/exam_papers?select=year,kind,session,subject,track_id&order=year.desc,created_at.desc&limit=300');
+    $('exList').innerHTML = rows.length ? rows.map(r => {
+      const tr = TRACKS.find(t => t.id === r.track_id);
+      return `${r.year} · ${esc(r.kind)} · ${esc(r.session)} · ${esc(tr ? tr.level + ' ' + tr.name : '')} · ${esc(r.subject)}`;
+    }).join('<br>') : 'لا توجد امتحانات بعد';
+  } catch(e) { $('exList').textContent = 'تعذر التحميل: ' + e.message; }
+}
+async function openExam(path){
+  try {
+    const r = await sb('POST', `/storage/v1/object/sign/exam-papers/${path}`, { expiresIn: 3600 });
+    window.open(SB_URL + '/storage/v1' + r.signedURL, '_blank', 'noopener');
+  } catch(e) { alert('تعذر فتح الامتحان: ' + e.message); }
+}
+async function loadExamsForStudent(){
+  try {
+    const st = await sb('GET', `/rest/v1/students?select=track_id&id=eq.${ME.student_id}`);
+    const track = st[0] && st[0].track_id;
+    if (!track) { $('sExams').innerHTML = ''; return; }
+    const sm = await sb('GET', `/rest/v1/subject_months?select=group_subject_id&student_id=eq.${ME.student_id}&month=eq.${currentMonthKey()}`);
+    const ids = [...new Set(sm.map(r => r.group_subject_id))];
+    if (!ids.length) { $('sExams').innerHTML = ''; return; }
+    const gs = await sb('GET', `/rest/v1/group_subjects?select=subject&id=in.(${ids.join(',')})`);
+    const subs = [...new Set(gs.map(g => g.subject))];
+    const papers = await sb('GET', `/rest/v1/exam_papers?select=id,year,kind,session,subject,file_path&track_id=eq.${track}&subject=in.(${subs.map(s => encodeURIComponent(s)).join(',')})&order=year.desc&limit=500`);
+    if (!papers.length) { $('sExams').innerHTML = ''; return; }
+    const bySub = {};
+    papers.forEach(p => (bySub[p.subject] = bySub[p.subject] || []).push(p));
+    $('sExams').innerHTML = '<div class="card"><b>امتحانات السنوات السابقة</b>' + Object.keys(bySub).sort().map(s => `
+      <div style="margin-top:8px"><b>${esc(s)}</b>
+        ${bySub[s].map(p => `<div><button class="alt" onclick="openExam('${p.file_path}')" style="margin:3px 0">📄 ${p.year} · ${esc(p.kind)} · ${esc(p.session)}</button></div>`).join('')}
+      </div>`).join('') + '</div>';
+  } catch(e) { $('sExams').innerHTML = ''; }
 }
 
 if (TOKEN) start();
