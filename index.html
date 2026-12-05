@@ -183,6 +183,11 @@
   .lockup img{filter:none !important}
   /* أزرار تحديد الكل محايدة */
   button.neutral{background:#546e7a !important;color:#fff !important}
+  /* شاشة الدخول سوداء */
+  body:has(#login:not([style*="display: none"]):not([style*="display:none"])){background:#000 !important}
+  #login{background:#000 !important;border-color:#2a2a2a !important;color:#fff}
+  #login .lockup,#login img{background:transparent}
+  #login h2,#login p,#login label{color:#fff !important}
 </style>
 </head>
 <body>
