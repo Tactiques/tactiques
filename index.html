@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Tactiques">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Reem+Kufi:wght@600;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Reem+Kufi:wght@600;700&family=Dancing+Script:wght@700&family=Poppins:wght@400;600;800&family=Montserrat:ital,wght@1,900&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -156,6 +156,15 @@
   #teacherApp .bnav,#studentApp .bnav{border-top:1px solid #5c1717 !important;box-shadow:0 -2px 10px rgba(120,25,25,.2) !important}
   #teacherApp .bnav .bnav-i:hover,#studentApp .bnav .bnav-i:hover,#teacherApp .bnav .bnav-i:focus,#studentApp .bnav .bnav-i:focus{color:#d98a8a !important}
   .logo-s{filter:drop-shadow(0 0 6px rgba(120,25,25,.35))}
+  /* مطابقة تصميم الشعار: الرمز ثم الاسم، وخط Poppins للاتيني */
+  .lockup{display:flex;align-items:center;gap:12px;padding:4px 4px 12px;direction:ltr;justify-content:flex-start}
+  .lockup img{height:96px;width:auto;filter:drop-shadow(0 0 10px rgba(180,30,30,.35))}
+  .lockup .vline{width:2px;height:72px;background:linear-gradient(transparent,#d7191b,transparent)}
+  .lockup .wm{display:flex;flex-direction:column;line-height:.95;font-family:'Montserrat',sans-serif;font-style:italic;font-weight:900}
+  .lockup .wm1{font-size:36px;background:linear-gradient(#ffffff,#9a9a9a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lockup .wm2{font-size:38px;color:#e11d1d;text-shadow:0 0 12px rgba(225,29,29,.35)}
+  #teacherApp,#studentApp,#teacherApp h1,#studentApp h1,#teacherApp h2,#studentApp h2,#teacherApp b,#studentApp b,#teacherApp button,#studentApp button,#teacherApp .bnav,#studentApp .bnav{font-family:'Poppins','Cairo',Tahoma,Arial,sans-serif !important}
+  #teacherApp .card,#studentApp .card{border-radius:22px !important}
 </style>
 </head>
 <body>
@@ -282,7 +291,8 @@
 </div>
 
 <div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
-  <header><img class="logo-s" src="logo-tf.png" alt="Tactiques formation"><h1>Mes cours</h1><button class="alt" onclick="logout()">Déconnexion</button></header>
+  <div class="lockup"><img src="logo-emblem.png" alt="Tactiques formation"><span class="vline"></span><div class="wm"><span class="wm1">Tactiques</span><span class="wm2">formation</span></div></div>
+  <header><h1>Mes cours</h1><button class="alt" onclick="logout()">Déconnexion</button></header>
   <div class="card">
     <select id="tMonth" onchange="TMONTH=this.value;loadTeacher()"></select>
     <div id="tMsg" class="msg"></div>
@@ -292,7 +302,8 @@
 </div>
 
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
-  <header><img class="logo-s" src="logo-tf.png" alt="Tactiques formation"><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
+  <div class="lockup"><img src="logo-emblem.png" alt="Tactiques formation"><span class="vline"></span><div class="wm"><span class="wm1">Tactiques</span><span class="wm2">formation</span></div></div>
+  <header><h1>دروسي <span id="sName" style="font-size:18px;color:#546e7a"></span></h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
   <div id="sAnn"></div>
   <div id="sHome"></div>
