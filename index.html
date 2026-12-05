@@ -158,7 +158,7 @@
   <div id="sAnn"></div>
   <div id="sHome"></div>
   <div id="sExams"></div>
-  <div class="row" style="margin:10px 0"><button id="stA" onclick="showSTab('l')">الدروس</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
+  <div class="row" style="margin:10px 0;flex-wrap:wrap"><button id="stA" onclick="showSTab('l')">دروسي</button><button id="stN" class="alt" onclick="showSTab('n')">إعلانات</button><button id="stE" class="alt" onclick="showSTab('e')">امتحانات</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
   <div id="sList"></div>
   <div id="sChat" style="display:none">
     <div id="sHw"></div>
@@ -638,13 +638,10 @@ async function startStudent(me){
 }
 // ---------- المحادثة والواجبات: التلميذ ----------
 function showSTab(t){
-  $('sList').style.display = t === 'l' ? '' : 'none';
-  $('sHome').style.display = t === 'l' ? '' : 'none';
-  $('sExams').style.display = t === 'l' ? '' : 'none';
-  $('sAnn').style.display = t === 'l' ? '' : 'none';
-  $('sChat').style.display = t === 'c' ? '' : 'none';
-  $('stA').className = t === 'l' ? '' : 'alt';
-  $('stB').className = t === 'c' ? '' : 'alt';
+  const map = { l: ['sList', 'sHome'], n: ['sAnn'], e: ['sExams'], c: ['sChat'] };
+  ['sList', 'sHome', 'sAnn', 'sExams', 'sChat'].forEach(id => $(id).style.display = 'none');
+  (map[t] || []).forEach(id => $(id).style.display = '');
+  [['stA', 'l'], ['stN', 'n'], ['stE', 'e'], ['stB', 'c']].forEach(([b, k]) => $(b).className = k === t ? '' : 'alt');
   if (t === 'c') { markSeen('student'); loadChatTargets(); loadStudentHw(); refreshStudentBadge(); }
 }
 let CHAT_TARGETS = [];
@@ -919,20 +916,28 @@ async function loadExamsForStudent(){
   try {
     const st = await sb('GET', `/rest/v1/students?select=track_id&id=eq.${ME.student_id}`);
     const track = st[0] && st[0].track_id;
-    if (!track) { $('sExams').innerHTML = ''; return; }
+    if (!track) { $('sExams').innerHTML = '<div class="card">لا يوجد مسار مسجل لك</div>'; return; }
+    const tr = await sb('GET', `/rest/v1/tracks?select=level&id=eq.${track}`);
+    const level = tr[0] && tr[0].level;
+    const kind = level === '2Bac' ? 'وطني' : level === '1Bac' ? 'جهوي' : null;
+    const title = kind === 'وطني' ? 'امتحانات وطنية' : kind === 'جهوي' ? 'امتحانات جهوية' : 'الامتحانات';
+    const links = kind ? await sb('GET', `/rest/v1/announcements?select=title,source_url,published_at&category=eq.${encodeURIComponent(title)}&published_at=gte.2026-12-01&order=published_at.desc`) : [];
     const sm = await sb('GET', `/rest/v1/subject_months?select=group_subject_id&student_id=eq.${ME.student_id}&month=eq.${currentMonthKey()}`);
     const ids = [...new Set(sm.map(r => r.group_subject_id))];
-    if (!ids.length) { $('sExams').innerHTML = ''; return; }
-    const gs = await sb('GET', `/rest/v1/group_subjects?select=subject&id=in.(${ids.join(',')})`);
-    const subs = [...new Set(gs.map(g => g.subject))];
-    const papers = await sb('GET', `/rest/v1/exam_papers?select=id,year,kind,session,subject,file_path&track_id=eq.${track}&subject=in.(${subs.map(s => encodeURIComponent(s)).join(',')})&order=year.desc&limit=500`);
-    if (!papers.length) { $('sExams').innerHTML = ''; return; }
+    let papers = [];
+    if (kind && ids.length) {
+      const gs = await sb('GET', `/rest/v1/group_subjects?select=subject&id=in.(${ids.join(',')})`);
+      const subs = [...new Set(gs.map(g => g.subject))];
+      papers = await sb('GET', `/rest/v1/exam_papers?select=id,year,kind,session,subject,file_path&track_id=eq.${track}&kind=eq.${encodeURIComponent(kind)}&subject=in.(${subs.map(s => encodeURIComponent(s)).join(',')})&order=year.desc&limit=500`);
+    }
     const bySub = {};
     papers.forEach(p => (bySub[p.subject] = bySub[p.subject] || []).push(p));
-    $('sExams').innerHTML = '<div class="card"><b>امتحانات السنوات السابقة</b>' + Object.keys(bySub).sort().map(s => `
-      <div style="margin-top:8px"><b>${esc(s)}</b>
-        ${bySub[s].map(p => `<div><button class="alt" onclick="openExam('${p.file_path}')" style="margin:3px 0">📄 ${p.year} · ${esc(p.kind)} · ${esc(p.session)}</button></div>`).join('')}
-      </div>`).join('') + '</div>';
+    $('sExams').innerHTML = `<div class="card"><b>${esc(title)}</b>
+      ${links.map(a => `<div style="margin-top:8px">${safeUrl(a.source_url) ? `<a href="${safeUrl(a.source_url)}" target="_blank" rel="noopener">🔗 ${esc(a.title)}</a>` : esc(a.title)}</div>`).join('')}
+      ${Object.keys(bySub).sort().map(s => `<div style="margin-top:10px"><b>${esc(s)}</b>
+        ${bySub[s].map(p => `<div><button class="alt" onclick="openExam('${p.file_path}')" style="margin:3px 0">📄 ${p.year} · ${esc(p.session)}</button></div>`).join('')}</div>`).join('')}
+      ${!links.length && !papers.length ? '<div class="note" style="margin-top:8px">لا توجد امتحانات بعد</div>' : ''}
+    </div>`;
   } catch(e) { $('sExams').innerHTML = ''; }
 }
 
@@ -940,7 +945,7 @@ async function loadExamsForStudent(){
 // ---------- الإعلانات ----------
 async function loadAnnouncements(){
   try {
-    const rows = await sb('GET', '/rest/v1/announcements?select=id,title,summary,source_url,category,published_at&order=published_at.desc,id.desc&limit=30');
+    const rows = await sb('GET', '/rest/v1/announcements?select=id,title,summary,source_url,category,published_at&published_at=gte.2026-12-01&category=not.like.' + encodeURIComponent('امتحانات*') + '&order=published_at.desc,id.desc&limit=30');
     $('sAnn').innerHTML = rows.length ? '<div class="card"><b>📢 إعلانات المدارس العليا والكليات</b>' + rows.map(a => `
       <div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0">
         <b>${esc(a.title)}</b> <span class="note">${esc(a.category)} · ${esc(a.published_at)}</span>
