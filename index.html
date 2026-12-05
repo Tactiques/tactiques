@@ -42,6 +42,27 @@
   #studentApp .note,#studentApp .msg{font-size:17px}
   #studentApp button{font-size:19px;padding:14px 16px}
   #studentApp input,#studentApp select,#studentApp textarea{font-size:18px}
+  /* هوية مغربية: خلفية مبهجة ونقش زليج لحسابي الأستاذ والتلميذ */
+  #teacherApp,#studentApp{
+    min-height:100vh;
+    background:
+      url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='%23c8461a' stroke-opacity='.10' stroke-width='1.5'%3E%3Cpath d='M24 2L30 18L46 24L30 30L24 46L18 30L2 24L18 18Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E"),
+      linear-gradient(180deg,#fff6e6 0%,#eef8ff 100%);
+  }
+  #teacherApp h1,#studentApp h1{font-weight:800;letter-spacing:.3px;text-shadow:0 2px 0 #f5d88a}
+  #teacherApp .card,#studentApp .card{
+    position:relative;overflow:hidden;background:#fff;border:none;border-radius:18px;
+    box-shadow:0 6px 18px rgba(200,70,26,.14),0 0 0 1px #f3d9a4;padding-top:20px;
+  }
+  #teacherApp .card::before,#studentApp .card::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:10px;
+    background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Cpath d='M0 5L5 0L10 5L5 10Z' fill='%23c8461a'/%3E%3Cpath d='M10 5L15 0L20 5L15 10Z' fill='%231565c0'/%3E%3C/svg%3E") repeat-x;
+    background-color:#e0a800;
+  }
+  #teacherApp button,#studentApp button{background:linear-gradient(135deg,#c8461a,#e0742a);box-shadow:0 3px 8px rgba(200,70,26,.25)}
+  #teacherApp button.alt,#studentApp button.alt{background:linear-gradient(135deg,#1565c0,#3d8bd6);box-shadow:0 3px 8px rgba(21,101,192,.25)}
+  #teacherApp input:focus,#teacherApp select:focus,#teacherApp textarea:focus,#studentApp input:focus,#studentApp select:focus,#studentApp textarea:focus{outline:none;border-color:#e0a800;box-shadow:0 0 0 3px rgba(224,168,0,.25)}
+  #teacherApp .note,#studentApp .note{color:#3d5a6b}
 </style>
 </head>
 <body>
