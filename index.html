@@ -858,7 +858,11 @@ async function loadStudentHome(){
   const smile = streak >= 7 ? '🤩' : streak >= 3 ? '😄' : '🙂';
   const yesterday = new Date(todayCasa() + 'T00:00:00Z'); yesterday.setUTCDate(yesterday.getUTCDate() - 1);
   const missed = visits.length && !days.has(yesterday.toISOString().slice(0, 10)) && !days.has(todayCasa());
-  const qs = await sb('GET', '/rest/v1/quiz_questions?select=id,question,choices,answer&order=id.asc&limit=200');
+  // الكويز يصل فقط لتلاميذ الأستاذ الذي كتب السؤال (حسب مجموعات الشهر الحالي)
+  const allQs = await sb('GET', '/rest/v1/quiz_questions?select=id,question,choices,answer,group_subjects(teacher_id)&order=id.asc&limit=200');
+  const mine = await sb('GET', `/rest/v1/subject_months?select=group_subjects(teacher_id)&student_id=eq.${ME.student_id}&month=eq.${todayCasa().slice(0, 7)}`);
+  const myTeachers = new Set(mine.map(r => r.group_subjects && r.group_subjects.teacher_id).filter(Boolean));
+  const qs = allQs.filter(q => q.group_subjects && myTeachers.has(q.group_subjects.teacher_id));
   const ans = await sb('GET', `/rest/v1/quiz_answers?select=question_id,correct&student_id=eq.${ME.student_id}`);
   const done = new Set(ans.map(a => a.question_id));
   const score = ans.filter(a => a.correct).length;
