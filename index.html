@@ -122,9 +122,11 @@
 <div id="studentApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
   <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
   <div id="sLocked" class="card" style="display:none"><b>الحساب مقفل</b><p>يُفتح الحساب بعد تسديد أداء الشهر الحالي، ويُفتح تلقائياً بعد الأداء.</p></div>
+  <div id="sHome"></div>
   <div class="row" style="margin:10px 0"><button id="stA" onclick="showSTab('l')">الدروس</button><button id="stB" class="alt" onclick="showSTab('c')">المحادثة والواجبات</button></div>
   <div id="sList"></div>
   <div id="sChat" style="display:none">
+    <div id="sHw"></div>
     <div class="card">
       <select id="cTeacher" onchange="loadThread()"><option value="">اختر المادة والأستاذ</option></select>
       <div id="cThread" style="margin-top:10px;max-height:360px;overflow:auto"></div>
@@ -496,6 +498,7 @@ async function startTeacher(me){
   $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabel(m)}</option>`).join('');
   $('tMonth').value = TMONTH;
   await loadTeacher();
+  unreadTeacher(); setInterval(unreadTeacher, 60000);
 }
 async function loadTeacher(){
   $('tMsg').textContent = ''; $('tGroups').innerHTML = '';
@@ -508,6 +511,10 @@ async function loadTeacher(){
   const names = {};
   if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
   const lessons = await sb('GET', `/rest/v1/lessons?select=id,title,lesson_date,group_subject_id&teacher_id=eq.${esc(ME.teacher_id)}&month=eq.${TMONTH}&order=lesson_date.desc`);
+  const hw = await sb('GET', `/rest/v1/homework_tasks?select=id,group_subject_id,title,due_date&group_subject_id=in.(${ids.join(',')})&order=due_date.asc&limit=2000`);
+  const subs = hw.length ? await sb('GET', `/rest/v1/messages?select=assignment_id&assignment_id=in.(${hw.map(x => x.id).join(',')})&limit=50000`) : [];
+  const qz = await sb('GET', `/rest/v1/quiz_questions?select=id,group_subject_id&group_subject_id=in.(${ids.join(',')})&limit=5000`);
+  const lsn = await sb('GET', `/rest/v1/lessons?select=id,title,group_subject_id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&limit=500`);
   gs.sort((a,b) => a.subject.localeCompare(b.subject));
   await loadInbox();
   $('tGroups').innerHTML = gs.map(g => {
@@ -516,6 +523,9 @@ async function loadTeacher(){
       .map(r => ({ name: names[r.student_id] || '?', paid: r.active === true }))
       .sort((a,b) => a.name.localeCompare(b.name,'ar'));
     const mine = lessons.filter(l => l.group_subject_id === g.id);
+    const hwList = hw.filter(x => x.group_subject_id === g.id);
+    const qCount = qz.filter(x => x.group_subject_id === g.id).length;
+    const lessonOpts = lsn.filter(l => l.group_subject_id === g.id).map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('');
     return `<div class="card">
       <h2>${esc(tr ? (tr.level === tr.name ? tr.name : tr.level + ' ' + tr.name) : '')} — ${esc(g.subject)} <span class="note">(${list.length} تلميذ)</span></h2>
       <div class="note">${list.length ? list.map(s => `${esc(s.name)} ${s.paid ? '✓' : '✗'}`).join(' · ') : 'لا يوجد تلاميذ مسجلون في هذا الشهر'}</div>
@@ -526,6 +536,25 @@ async function loadTeacher(){
         <textarea id="tb_${g.id}" rows="3" placeholder="نص الدرس أو التمارين" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
         <input id="td_${g.id}" type="date" style="margin-top:6px">
         <button onclick="tSave(${g.id})" style="margin-top:6px">إرسال الدرس للتلاميذ</button>
+      </div>
+      <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px">
+        <b>واجب منزلي</b>
+        ${hwList.map(x => `<div class="note">${esc(x.title)} · للتسليم ${esc(x.due_date || '—')} · سلّم ${subs.filter(s => s.assignment_id === x.id).length}</div>`).join('')}
+        <input id="hwt_${g.id}" placeholder="عنوان الواجب" style="margin-top:6px">
+        <input id="hwd_${g.id}" type="date" style="margin-top:6px">
+        <textarea id="hwb_${g.id}" rows="2" placeholder="تفاصيل الواجب" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
+        <button onclick="addHw(${g.id})" style="margin-top:6px">نشر الواجب</button>
+      </div>
+      <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px">
+        <b>سؤال كويز</b> <span class="note">(${qCount} سؤال)</span>
+        <select id="qzl_${g.id}" style="margin-top:6px"><option value="">بدون درس محدد</option>${lessonOpts}</select>
+        <input id="qzq_${g.id}" placeholder="نص السؤال" style="margin-top:6px">
+        <input id="qz1_${g.id}" placeholder="الاختيار 1" style="margin-top:6px">
+        <input id="qz2_${g.id}" placeholder="الاختيار 2" style="margin-top:6px">
+        <input id="qz3_${g.id}" placeholder="الاختيار 3" style="margin-top:6px">
+        <input id="qz4_${g.id}" placeholder="الاختيار 4" style="margin-top:6px">
+        <select id="qza_${g.id}" style="margin-top:6px"><option value="0">الجواب الصحيح: الاختيار 1</option><option value="1">الجواب الصحيح: الاختيار 2</option><option value="2">الجواب الصحيح: الاختيار 3</option><option value="3">الجواب الصحيح: الاختيار 4</option></select>
+        <button onclick="addQuiz(${g.id})" style="margin-top:6px">إضافة السؤال</button>
       </div>
       <div class="note" style="margin-top:8px">${mine.length ? 'دروس هذا الشهر: ' + mine.map(l => esc(l.title)).join(' · ') : ''}</div>
     </div>`;
@@ -555,6 +584,7 @@ async function startStudent(me){
   const locked = await sb('POST', '/rest/v1/rpc/student_locked', { sid: me.student_id });
   if (locked) { $('sLocked').style.display = ''; $('sList').innerHTML = ''; $('stA').parentElement.style.display = 'none'; $('sChat').style.display = 'none'; return; }
   $('stA').parentElement.style.display = ''; showSTab('l');
+  recordVisitAndHome(); refreshStudentBadge(); setInterval(refreshStudentBadge, 60000);
   const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
   if (!rows.length) { $('sList').innerHTML = '<div class="card">لا توجد دروس بعد</div>'; return; }
   const byMonth = {};
@@ -574,7 +604,7 @@ function showSTab(t){
   $('sChat').style.display = t === 'c' ? '' : 'none';
   $('stA').className = t === 'l' ? '' : 'alt';
   $('stB').className = t === 'c' ? '' : 'alt';
-  if (t === 'c') loadChatTargets();
+  if (t === 'c') { markSeen('student'); loadChatTargets(); loadStudentHw(); refreshStudentBadge(); }
 }
 let CHAT_TARGETS = [];
 async function loadChatTargets(){
@@ -628,15 +658,17 @@ async function sendStudentMsg(){
   const body = $('cBody').value.trim(), link = $('cLink').value.trim(), hw = $('cHw').checked;
   const file = $('cFile').files[0];
   if (!c) { $('cMsg').textContent = 'اختر المادة والأستاذ'; return; }
+  if (SUBMIT_TASK && c.gsid !== SUBMIT_TASK.group_subject_id) { $('cMsg').textContent = 'اختر أستاذ مادة الواجب'; return; }
   if (!body && !link && !file) { $('cMsg').textContent = 'اكتب الرسالة أو أضف رابطاً أو ملفاً'; return; }
   if (link && !/^https?:\/\//i.test(link)) { $('cMsg').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
   try {
     const path = await uploadChatFile(file);
     await sb('POST', '/rest/v1/messages', {
       student_id: ME.student_id, teacher_id: c.teacher, group_subject_id: c.gsid,
-      from_role: 'student', kind: hw ? 'homework' : 'text', body: body || null, attachment_url: link || null, attachment_path: path
+      from_role: 'student', kind: (hw || SUBMIT_TASK) ? 'homework' : 'text', body: body || null, attachment_url: link || null, attachment_path: path, assignment_id: SUBMIT_TASK ? SUBMIT_TASK.id : null
     }, 'return=minimal');
     $('cBody').value = ''; $('cLink').value = ''; $('cHw').checked = false; $('cFile').value = '';
+    SUBMIT_TASK = null; loadStudentHw();
     $('cMsg').textContent = 'تم الإرسال';
     await loadThread();
   } catch(e) { $('cMsg').textContent = 'خطأ: ' + e.message; }
@@ -650,7 +682,8 @@ async function loadInbox(){
   const names = {};
   if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
   INBOX = { rows, names, sids };
-  $('tInbox').innerHTML = '<div class="card"><h2>رسائل التلاميذ</h2>' + (sids.length ? sids.map(sid => {
+  const unread = rows.filter(r => r.from_role === 'student' && new Date(r.created_at) > new Date(seenAt('teacher'))).length;
+  $('tInbox').innerHTML = `<div class="card"><h2>رسائل التلاميذ${unread ? ' (' + unread + ' جديدة)' : ''}</h2>` + (sids.length ? sids.map(sid => {
     const last = rows.find(r => r.student_id === sid);
     const preview = last ? (last.kind === 'homework' ? '📝 واجب: ' : '') + (last.body || '') : '';
     return `<div onclick="openChat(${sid})" style="padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer">
@@ -660,7 +693,7 @@ async function loadInbox(){
   if (OPEN_SID) openChat(OPEN_SID);
 }
 async function openChat(sid){
-  OPEN_SID = sid;
+  OPEN_SID = sid; markSeen('teacher');
   const msgs = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,attachment_path,created_at,group_subject_id&student_id=eq.${sid}&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.asc&limit=500`);
   const lastGs = msgs.length ? msgs[msgs.length - 1].group_subject_id : null;
   $('tChatBox').innerHTML = `<div class="card">
@@ -689,6 +722,114 @@ async function replyStudent(sid, gsid){
     await loadInbox();
   } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
 }
+
+// ---------- التفاعل اليومي للتلميذ ----------
+const TIPS = [
+  'راجع دروس اليوم قبل النوم، فالمراجعة القصيرة تثبت المعلومة أكثر.',
+  'اكتب أسئلتك في الدرس فوراً، ولا تتركها للغد.',
+  'قسّم وقت المراجعة إلى فترات قصيرة مع استراحة بينها.',
+  'سلّم واجبك في وقته، فالتسليم المبكر يعني راحة أكبر.',
+  'اقرأ الدرس بصوت مسموع مرة واحدة على الأقل.',
+  'حدّد هدفاً صغيراً لكل يوم وحققه.',
+  'النوم الجيد قبل الامتحان أفضل من السهر على المراجعة.',
+  'اشرح الدرس لشخص آخر، فهذا يكشف ما لم تفهمه بعد.',
+  'ابدأ بالمواد الأصعب حين تكون طاقتك في أوجها.',
+  'كل خطأ في الكويز فرصة لتعلم شيء جديد.'
+];
+const todayCasa = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' });
+let QUIZ_Q = {}, HW_CACHE = [], SUBMIT_TASK = null;
+function seenAt(role){ return localStorage.getItem('seen_' + ME.uid + '_' + role) || '1970-01-01T00:00:00Z'; }
+function markSeen(role){ localStorage.setItem('seen_' + ME.uid + '_' + role, new Date().toISOString()); }
+async function recordVisitAndHome(){
+  try { await sb('POST', '/rest/v1/student_visits', { student_id: ME.student_id, day: todayCasa() }, 'resolution=ignore-duplicates,return=minimal'); } catch(e) {}
+  await loadStudentHome();
+}
+async function loadStudentHome(){
+  const visits = await sb('GET', `/rest/v1/student_visits?select=day&student_id=eq.${ME.student_id}&order=day.desc&limit=60`);
+  const days = new Set(visits.map(v => v.day));
+  let streak = 0; const d = new Date(todayCasa() + 'T00:00:00Z');
+  while (days.has(d.toISOString().slice(0, 10))) { streak++; d.setUTCDate(d.getUTCDate() - 1); }
+  const smile = streak >= 7 ? '🤩' : streak >= 3 ? '😄' : '🙂';
+  const yesterday = new Date(todayCasa() + 'T00:00:00Z'); yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const missed = visits.length && !days.has(yesterday.toISOString().slice(0, 10)) && !days.has(todayCasa());
+  const qs = await sb('GET', '/rest/v1/quiz_questions?select=id,question,choices,answer&order=id.asc&limit=200');
+  const ans = await sb('GET', `/rest/v1/quiz_answers?select=question_id,correct&student_id=eq.${ME.student_id}`);
+  const done = new Set(ans.map(a => a.question_id));
+  const score = ans.filter(a => a.correct).length;
+  const todays = qs.filter(q => !done.has(q.id)).slice(0, 3);
+  todays.forEach(q => QUIZ_Q[q.id] = q);
+  $('sHome').innerHTML = `
+    <div class="card" style="text-align:center">
+      ${missed ? '<div style="font-size:18px;margin-bottom:6px">👋 اشتقنا إليك! مرحباً بعودتك</div>' : ''}
+      <div style="font-size:48px">${smile}</div>
+      <div><b>${streak}</b> يوم متتالٍ · نقاطك: <b>${score}</b></div>
+      <div class="note" style="margin-top:8px">💡 نصيحة اليوم: ${esc(TIPS[Math.floor(Date.now() / 86400000) % TIPS.length])}</div>
+    </div>
+    <div class="card"><b>كويز اليوم</b>
+      ${todays.length ? todays.map(q => `<div style="margin-top:10px"><div>${esc(q.question)}</div>
+        ${q.choices.map((c, i) => `<button class="alt" id="qb_${q.id}_${i}" onclick="answerQuiz(${q.id},${i})" style="margin:4px 0;width:100%">${esc(c)}</button>`).join('')}
+        <div id="qf_${q.id}" class="note"></div></div>`).join('') : '<div class="note">أحسنت! أجبت عن كل الأسئلة المتاحة لك</div>'}
+    </div>`;
+}
+async function answerQuiz(qid, idx){
+  const q = QUIZ_Q[qid]; if (!q) return;
+  const correct = idx === q.answer;
+  try { await sb('POST', '/rest/v1/quiz_answers', { student_id: ME.student_id, question_id: qid, correct }, 'return=minimal'); }
+  catch(e) { $('qf_' + qid).textContent = 'خطأ: ' + e.message; return; }
+  q.choices.forEach((_, i) => { const b = $('qb_' + qid + '_' + i); if (b) b.disabled = true; });
+  $('qf_' + qid).textContent = correct ? '✓ إجابة صحيحة!' : '✗ الجواب الصحيح: ' + q.choices[q.answer];
+  setTimeout(loadStudentHome, 1500);
+}
+async function refreshStudentBadge(){
+  try {
+    const r = await sb('GET', `/rest/v1/messages?select=id&student_id=eq.${ME.student_id}&from_role=eq.teacher&created_at=gt.${encodeURIComponent(seenAt('student'))}&limit=500`);
+    $('stB').textContent = 'المحادثة والواجبات' + (r.length ? ' (' + r.length + ')' : '');
+  } catch(e) {}
+}
+async function loadStudentHw(){
+  const tasks = await sb('GET', '/rest/v1/homework_tasks?select=id,title,body,due_date,group_subject_id,group_subjects(subject)&order=due_date.asc&limit=200');
+  const mine = await sb('GET', `/rest/v1/messages?select=assignment_id&student_id=eq.${ME.student_id}&assignment_id=not.is.null&limit=1000`);
+  const sent = new Set(mine.map(m => m.assignment_id));
+  HW_CACHE = tasks;
+  $('sHw').innerHTML = tasks.length ? `<div class="card"><b>الواجبات</b>${tasks.map(t => `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0">
+    <b>${esc(t.title)}</b> <span class="note">${esc(t.group_subjects ? t.group_subjects.subject : '')}${t.due_date ? ' · للتسليم ' + esc(t.due_date) : ''}</span>
+    ${t.body ? `<div class="note" style="white-space:pre-wrap">${esc(t.body)}</div>` : ''}
+    ${sent.has(t.id) ? '<div class="note">✓ تم التسليم</div>' : `<button onclick="pickTask(${t.id})" style="margin-top:4px">سلّم هذا الواجب</button>`}</div>`).join('')}</div>` : '';
+}
+function pickTask(id){
+  const t = HW_CACHE.find(x => x.id === id); if (!t) return;
+  SUBMIT_TASK = t;
+  const idx = CHAT_TARGETS.findIndex(c => c.gsid === t.group_subject_id);
+  if (idx >= 0) { $('cTeacher').value = String(idx); loadThread(); }
+  $('cHw').checked = true;
+  $('cMsg').textContent = 'أرفق ملف الواجب أو اكتب ملاحظتك ثم اضغط إرسال: ' + t.title;
+}
+
+// ---------- الأستاذ: واجبات وكويز ----------
+async function addHw(gsid){
+  const title = $('hwt_' + gsid).value.trim();
+  if (!title) { $('tMsg').textContent = 'اكتب عنوان الواجب'; return; }
+  try {
+    await sb('POST', '/rest/v1/homework_tasks', { teacher_id: ME.teacher_id, group_subject_id: gsid, title, body: $('hwb_' + gsid).value.trim() || null, due_date: $('hwd_' + gsid).value || null }, 'return=minimal');
+    $('tMsg').textContent = 'تم نشر الواجب';
+    await loadTeacher();
+  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+}
+async function addQuiz(gsid){
+  const q = $('qzq_' + gsid).value.trim();
+  const ch = [1, 2, 3, 4].map(i => $('qz' + i + '_' + gsid).value.trim());
+  if (!q || ch.some(c => !c)) { $('tMsg').textContent = 'اكتب السؤال والاختيارات الأربعة'; return; }
+  try {
+    await sb('POST', '/rest/v1/quiz_questions', { teacher_id: ME.teacher_id, group_subject_id: gsid, lesson_id: $('qzl_' + gsid).value || null, question: q, choices: ch, answer: +$('qza_' + gsid).value }, 'return=minimal');
+    $('tMsg').textContent = 'تمت إضافة السؤال';
+    await loadTeacher();
+  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+}
+async function unreadTeacher(){
+  const r = await sb('GET', `/rest/v1/messages?select=id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&from_role=eq.student&created_at=gt.${encodeURIComponent(seenAt('teacher'))}&limit=500`);
+  document.title = (r.length ? '(' + r.length + ') ' : '') + 'دروسي';
+}
+
 if (TOKEN) start();
 </script>
 </body>
