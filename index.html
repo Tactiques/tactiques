@@ -143,7 +143,7 @@
 </div>
 
 <div id="teacherApp" style="display:none;max-width:720px;margin:0 auto;padding:12px">
-  <header><h1>دروسي</h1><button class="alt" onclick="logout()">خروج</button></header>
+  <header><h1>Mes cours</h1><button class="alt" onclick="logout()">Déconnexion</button></header>
   <div class="card">
     <select id="tMonth" onchange="TMONTH=this.value;loadTeacher()"></select>
     <div id="tMsg" class="msg"></div>
@@ -527,13 +527,17 @@ const safeUrl = u => /^https?:\/\//i.test(u || '') ? esc(u) : '';
 let ME = null, TMONTH = '';
 
 // ---------- الأستاذ ----------
+const SUBJ_FR = { Math: 'Mathématiques', PC: 'Physique-Chimie', SVT: 'SVT', Philo: 'الفلسفة', Ang: 'Anglais', AR: 'Arabe', FR: 'Français', HG: 'Histoire-Géographie', Tr: 'Traduction', SI: 'Sciences industrielles' };
+const MONTHS_FR = ['Novembre', 'Décembre', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin'];
+function monthLabelFr(m){ const i = [11,12,1,2,3,4,5,6].indexOf(+m.slice(5)); return (i >= 0 ? MONTHS_FR[i] : m) + ' ' + m.slice(0,4); }
+
 async function startTeacher(me){
   ME = me;
   $('login').style.display = 'none'; $('app').style.display = 'none'; $('studentApp').style.display = 'none';
   $('teacherApp').style.display = '';
   const ms = seasonMonths(seasons().current);
   if (!ms.includes(TMONTH)) TMONTH = ms.includes(currentMonthKey()) ? currentMonthKey() : ms[0];
-  $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabel(m)}</option>`).join('');
+  $('tMonth').innerHTML = ms.map(m => `<option value="${m}">${monthLabelFr(m)}</option>`).join('');
   $('tMonth').value = TMONTH;
   await loadTeacher();
   unreadTeacher(); setInterval(unreadTeacher, 60000);
@@ -541,7 +545,7 @@ async function startTeacher(me){
 async function loadTeacher(){
   $('tMsg').textContent = ''; $('tGroups').innerHTML = '';
   const gs = await sb('GET', '/rest/v1/group_subjects?select=id,subject,track_id&teacher_id=eq.' + ME.teacher_id);
-  if (!gs.length) { $('tMsg').textContent = 'لا توجد مواد مرتبطة بحسابك'; return; }
+  if (!gs.length) { $('tMsg').textContent = 'Aucune matière liée à votre compte'; return; }
   const ids = gs.map(g => g.id);
   const tracks = await sb('GET', '/rest/v1/tracks?select=id,name,level');
   const sms = await sb('GET', `/rest/v1/subject_months?select=student_id,group_subject_id,active&month=eq.${TMONTH}&group_subject_id=in.(${ids.join(',')})&limit=50000`);
@@ -565,53 +569,53 @@ async function loadTeacher(){
     const qCount = qz.filter(x => x.group_subject_id === g.id).length;
     const lessonOpts = lsn.filter(l => l.group_subject_id === g.id).map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('');
     return `<div class="card">
-      <h2>${esc(tr ? (tr.level === tr.name ? tr.name : tr.level + ' ' + tr.name) : '')} — ${esc(g.subject)} <span class="note">(${list.length} تلميذ)</span></h2>
-      <div class="note">${list.length ? list.map(s => `${esc(s.name)} ${s.paid ? '✓' : '✗'}`).join(' · ') : 'لا يوجد تلاميذ مسجلون في هذا الشهر'}</div>
+      <h2>${esc(tr ? (tr.level === tr.name ? tr.name : tr.level + ' ' + tr.name) : '')} — ${esc(SUBJ_FR[g.subject] || g.subject)} <span class="note">(${list.length} élève(s))</span></h2>
+      <div class="note">${list.length ? list.map(s => `${esc(s.name)} ${s.paid ? '✓' : '✗'}`).join(' · ') : 'Aucun élève inscrit ce mois-ci'}</div>
       <div style="margin-top:10px">
-        <input id="tt_${g.id}" placeholder="عنوان الدرس">
-        <input id="tv_${g.id}" placeholder="رابط الفيديو (https://...)" style="margin-top:6px">
-        <input id="tp_${g.id}" placeholder="رابط PDF (اختياري)" style="margin-top:6px">
-        <textarea id="tb_${g.id}" rows="3" placeholder="نص الدرس أو التمارين" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
+        <input id="tt_${g.id}" placeholder="Titre de la leçon">
+        <input id="tv_${g.id}" placeholder="Lien vidéo (https://...)" style="margin-top:6px">
+        <input id="tp_${g.id}" placeholder="Lien PDF (facultatif)" style="margin-top:6px">
+        <textarea id="tb_${g.id}" rows="3" placeholder="Texte de la leçon ou exercices" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
         <input id="td_${g.id}" type="date" style="margin-top:6px">
-        <button onclick="tSave(${g.id})" style="margin-top:6px">إرسال الدرس للتلاميذ</button>
+        <button onclick="tSave(${g.id})" style="margin-top:6px">Envoyer la leçon aux élèves</button>
       </div>
       <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px">
-        <b>واجب منزلي</b>
-        ${hwList.map(x => `<div class="note">${esc(x.title)} · للتسليم ${esc(x.due_date || '—')} · سلّم ${subs.filter(s => s.assignment_id === x.id).length}</div>`).join('')}
-        <input id="hwt_${g.id}" placeholder="عنوان الواجب" style="margin-top:6px">
+        <b>Devoir à la maison</b>
+        ${hwList.map(x => `<div class="note">${esc(x.title)} · للتسليم ${esc(x.due_date || '—')} · rendu ${subs.filter(s => s.assignment_id === x.id).length}</div>`).join('')}
+        <input id="hwt_${g.id}" placeholder="Titre du devoir" style="margin-top:6px">
         <input id="hwd_${g.id}" type="date" style="margin-top:6px">
-        <textarea id="hwb_${g.id}" rows="2" placeholder="تفاصيل الواجب" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
-        <button onclick="addHw(${g.id})" style="margin-top:6px">نشر الواجب</button>
+        <textarea id="hwb_${g.id}" rows="2" placeholder="Détails du devoir" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>
+        <button onclick="addHw(${g.id})" style="margin-top:6px">Publier le devoir</button>
       </div>
       <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px">
-        <b>سؤال كويز</b> <span class="note">(${qCount} سؤال)</span>
-        <select id="qzl_${g.id}" style="margin-top:6px"><option value="">بدون درس محدد</option>${lessonOpts}</select>
-        <input id="qzq_${g.id}" placeholder="نص السؤال" style="margin-top:6px">
-        <input id="qz1_${g.id}" placeholder="الاختيار 1" style="margin-top:6px">
-        <input id="qz2_${g.id}" placeholder="الاختيار 2" style="margin-top:6px">
-        <input id="qz3_${g.id}" placeholder="الاختيار 3" style="margin-top:6px">
-        <input id="qz4_${g.id}" placeholder="الاختيار 4" style="margin-top:6px">
-        <select id="qza_${g.id}" style="margin-top:6px"><option value="0">الجواب الصحيح: الاختيار 1</option><option value="1">الجواب الصحيح: الاختيار 2</option><option value="2">الجواب الصحيح: الاختيار 3</option><option value="3">الجواب الصحيح: الاختيار 4</option></select>
-        <button onclick="addQuiz(${g.id})" style="margin-top:6px">إضافة السؤال</button>
+        <b>Question de quiz</b> <span class="note">(${qCount} question(s))</span>
+        <select id="qzl_${g.id}" style="margin-top:6px"><option value="">Aucune leçon précise</option>${lessonOpts}</select>
+        <input id="qzq_${g.id}" placeholder="Énoncé de la question" style="margin-top:6px">
+        <input id="qz1_${g.id}" placeholder="Choix 1" style="margin-top:6px">
+        <input id="qz2_${g.id}" placeholder="Choix 2" style="margin-top:6px">
+        <input id="qz3_${g.id}" placeholder="Choix 3" style="margin-top:6px">
+        <input id="qz4_${g.id}" placeholder="Choix 4" style="margin-top:6px">
+        <select id="qza_${g.id}" style="margin-top:6px"><option value="0">Bonne réponse : choix 1</option><option value="1">Bonne réponse : choix 2</option><option value="2">Bonne réponse : choix 3</option><option value="3">Bonne réponse : choix 4</option></select>
+        <button onclick="addQuiz(${g.id})" style="margin-top:6px">Ajouter la question</button>
       </div>
-      <div class="note" style="margin-top:8px">${mine.length ? 'دروس هذا الشهر: ' + mine.map(l => esc(l.title)).join(' · ') : ''}</div>
+      <div class="note" style="margin-top:8px">${mine.length ? 'Leçons de ce mois : ' + mine.map(l => esc(l.title)).join(' · ') : ''}</div>
     </div>`;
   }).join('');
 }
 async function tSave(gsid){
   const v = id => $(id + gsid).value.trim();
   const title = v('tt_'), video = v('tv_'), pdf = v('tp_');
-  if (!title) { $('tMsg').textContent = 'اكتب عنوان الدرس'; return; }
-  if (video && !/^https?:\/\//i.test(video)) { $('tMsg').textContent = 'رابط الفيديو يجب أن يبدأ بـ https://'; return; }
-  if (pdf && !/^https?:\/\//i.test(pdf)) { $('tMsg').textContent = 'رابط PDF يجب أن يبدأ بـ https://'; return; }
+  if (!title) { $('tMsg').textContent = 'Saisissez le titre de la leçon'; return; }
+  if (video && !/^https?:\/\//i.test(video)) { $('tMsg').textContent = 'Le lien vidéo doit commencer par https://'; return; }
+  if (pdf && !/^https?:\/\//i.test(pdf)) { $('tMsg').textContent = 'Le lien PDF doit commencer par https://'; return; }
   try {
     await sb('POST', '/rest/v1/lessons', {
       teacher_id: ME.teacher_id, group_subject_id: gsid, month: TMONTH, title,
       body: v('tb_') || null, video_url: video || null, pdf_url: pdf || null, lesson_date: v('td_') || null
     }, 'return=minimal');
-    $('tMsg').textContent = 'تم إرسال الدرس للتلاميذ';
+    $('tMsg').textContent = 'Leçon envoyée aux élèves';
     await loadTeacher();
-  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+  } catch(e) { $('tMsg').textContent = 'Erreur : ' + e.message; }
 }
 
 // ---------- التلميذ ----------
@@ -713,6 +717,7 @@ async function sendStudentMsg(){
 }
 
 // ---------- المحادثة: الأستاذ ----------
+
 let INBOX = {}, OPEN_SID = null;
 async function loadInbox(){
   const rows = await sb('GET', `/rest/v1/messages?select=id,student_id,body,from_role,kind,created_at,group_subject_id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.desc&limit=500`);
@@ -721,13 +726,13 @@ async function loadInbox(){
   if (sids.length) (await sb('GET', `/rest/v1/students?select=id,name&id=in.(${sids.join(',')})&limit=5000`)).forEach(s => names[s.id] = s.name);
   INBOX = { rows, names, sids };
   const unread = rows.filter(r => r.from_role === 'student' && new Date(r.created_at) > new Date(seenAt('teacher'))).length;
-  $('tInbox').innerHTML = `<div class="card"><h2>رسائل التلاميذ${unread ? ' (' + unread + ' جديدة)' : ''}</h2>` + (sids.length ? sids.map(sid => {
+  $('tInbox').innerHTML = `<div class="card"><h2>Messages des élèves${unread ? ' (' + unread + ' nouveau(x))' : ''}</h2>` + (sids.length ? sids.map(sid => {
     const last = rows.find(r => r.student_id === sid);
-    const preview = last ? (last.kind === 'homework' ? '📝 واجب: ' : '') + (last.body || '') : '';
+    const preview = last ? (last.kind === 'homework' ? '📝 Devoir : ' : '') + (last.body || '') : '';
     return `<div onclick="openChat(${sid})" style="padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer">
       <b>${esc(names[sid] || '?')}</b>
       <div class="note">${esc(preview.slice(0, 60))}</div></div>`;
-  }).join('') : '<div class="note">لا توجد رسائل</div>') + '</div><div id="tChatBox"></div>';
+  }).join('') : '<div class="note">Aucun message</div>') + '</div><div id="tChatBox"></div>';
   if (OPEN_SID) openChat(OPEN_SID);
 }
 async function openChat(sid){
@@ -735,18 +740,18 @@ async function openChat(sid){
   const msgs = await sb('GET', `/rest/v1/messages?select=body,from_role,kind,attachment_url,attachment_path,created_at,group_subject_id&student_id=eq.${sid}&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&order=created_at.asc&limit=500`);
   const lastGs = msgs.length ? msgs[msgs.length - 1].group_subject_id : null;
   $('tChatBox').innerHTML = `<div class="card">
-      <div class="row"><b>${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">إغلاق</button></div>
+      <div class="row"><b>${esc(INBOX.names[sid] || '?')}</b><button class="alt" onclick="closeChat()">Fermer</button></div>
       <div style="margin-top:10px;max-height:420px;overflow:auto">
         ${msgs.map(m => `<div class="card" style="background:${m.from_role === 'student' ? '#e0f2fe' : '#f1f5f9'}">
-          <span class="note">${m.from_role === 'student' ? 'التلميذ' : 'أنت'}${m.kind === 'homework' ? ' · واجب' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
+          <span class="note">${m.from_role === 'student' ? 'Élève' : 'Vous'}${m.kind === 'homework' ? ' · Devoir' : ''} · ${esc(new Date(m.created_at).toLocaleString())}</span>
           <div style="white-space:pre-wrap">${esc(m.body || '')}</div>
-          ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 فتح الرابط</a>` : ''}
+          ${safeUrl(m.attachment_url) ? `<a href="${safeUrl(m.attachment_url)}" target="_blank" rel="noopener">🔗 Ouvrir le lien</a>` : ''}
           ${fileButton(m.attachment_path)}
-        </div>`).join('') || '<div class="note">لا توجد رسائل بعد</div>'}
+        </div>`).join('') || '<div class="note">Aucun message pour le moment</div>'}
       </div>
-      <textarea id="tr_${sid}" rows="2" placeholder="اكتب ردك..." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
+      <textarea id="tr_${sid}" rows="2" placeholder="Écrivez votre réponse..." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
       <input id="tf_${sid}" type="file" accept="application/pdf,image/*" style="margin-top:6px;width:100%">
-      <button onclick="replyStudent(${sid}, ${lastGs || 'null'})" style="margin-top:6px">إرسال</button>
+      <button onclick="replyStudent(${sid}, ${lastGs || 'null'})" style="margin-top:6px">Envoyer</button>
     </div>`;
 }
 function closeChat(){ OPEN_SID = null; $('tChatBox').innerHTML = ''; }
@@ -758,7 +763,7 @@ async function replyStudent(sid, gsid){
     const path = await uploadChatFile(file);
     await sb('POST', '/rest/v1/messages', { teacher_id: ME.teacher_id, student_id: sid, group_subject_id: gsid, from_role: 'teacher', kind: 'text', body: body || null, attachment_path: path }, 'return=minimal');
     await loadInbox();
-  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+  } catch(e) { $('tMsg').textContent = 'Erreur : ' + e.message; }
 }
 
 // ---------- التفاعل اليومي للتلميذ ----------
@@ -844,24 +849,25 @@ function pickTask(id){
 }
 
 // ---------- الأستاذ: واجبات وكويز ----------
+
 async function addHw(gsid){
   const title = $('hwt_' + gsid).value.trim();
-  if (!title) { $('tMsg').textContent = 'اكتب عنوان الواجب'; return; }
+  if (!title) { $('tMsg').textContent = 'Saisissez le titre du devoir'; return; }
   try {
     await sb('POST', '/rest/v1/homework_tasks', { teacher_id: ME.teacher_id, group_subject_id: gsid, title, body: $('hwb_' + gsid).value.trim() || null, due_date: $('hwd_' + gsid).value || null }, 'return=minimal');
-    $('tMsg').textContent = 'تم نشر الواجب';
+    $('tMsg').textContent = 'Devoir publié';
     await loadTeacher();
-  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+  } catch(e) { $('tMsg').textContent = 'Erreur : ' + e.message; }
 }
 async function addQuiz(gsid){
   const q = $('qzq_' + gsid).value.trim();
   const ch = [1, 2, 3, 4].map(i => $('qz' + i + '_' + gsid).value.trim());
-  if (!q || ch.some(c => !c)) { $('tMsg').textContent = 'اكتب السؤال والاختيارات الأربعة'; return; }
+  if (!q || ch.some(c => !c)) { $('tMsg').textContent = 'Saisissez la question et les quatre choix'; return; }
   try {
     await sb('POST', '/rest/v1/quiz_questions', { teacher_id: ME.teacher_id, group_subject_id: gsid, lesson_id: $('qzl_' + gsid).value || null, question: q, choices: ch, answer: +$('qza_' + gsid).value }, 'return=minimal');
-    $('tMsg').textContent = 'تمت إضافة السؤال';
+    $('tMsg').textContent = 'Question ajoutée';
     await loadTeacher();
-  } catch(e) { $('tMsg').textContent = 'خطأ: ' + e.message; }
+  } catch(e) { $('tMsg').textContent = 'Erreur : ' + e.message; }
 }
 async function unreadTeacher(){
   const r = await sb('GET', `/rest/v1/messages?select=id&teacher_id=eq.${encodeURIComponent(ME.teacher_id)}&from_role=eq.student&created_at=gt.${encodeURIComponent(seenAt('teacher'))}&limit=500`);
