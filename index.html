@@ -171,6 +171,13 @@
   .lockup .vline{height:118px !important}
   .lockup .wm1{font-size:50px !important}
   .lockup .wm2{font-size:54px !important}
+  /* الشعار يتسع للهاتف ولا يخرج من الشاشة */
+  .lockup{flex-wrap:nowrap;max-width:100%;min-width:0;gap:10px}
+  .lockup img{height:118px !important;max-width:42%;width:auto}
+  .lockup .vline{height:86px !important;flex:0 0 2px}
+  .lockup .wm{min-width:0;white-space:nowrap}
+  .lockup .wm1{font-size:clamp(26px,8vw,46px) !important}
+  .lockup .wm2{font-size:clamp(28px,8.6vw,50px) !important}
 </style>
 </head>
 <body>
