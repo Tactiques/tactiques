@@ -540,7 +540,7 @@ async function startStudent(me){
   const rows = await sb('GET', '/rest/v1/lessons?select=id,title,body,video_url,pdf_url,lesson_date,month,group_subjects(subject)&order=month.desc,lesson_date.desc&limit=500');
   if (!rows.length) { $('sList').innerHTML = '<div class="card">لا توجد دروس بعد</div>'; return; }
   const byMonth = {};
-  rows.forEach(r => (byMonth[r.month] = byMonth[r.month] || []).push(r));
+  rows.filter(r => r.month).forEach(r => (byMonth[r.month] = byMonth[r.month] || []).push(r));
   $('sList').innerHTML = Object.keys(byMonth).sort().reverse().map(m => `
     <h2>${esc(monthLabel(m))}</h2>
     ${byMonth[m].map(l => `<div class="card">
